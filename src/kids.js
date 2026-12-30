@@ -7,6 +7,7 @@ import { smallHand, skinMaterial, bow, GOLI } from './hand.js';
 import { damp, dampAng, clamp, lerp, smooth } from './util.js';
 import { height, R } from './physics.js';
 import { makeFace } from './face.js';
+import { wearing } from './fancy.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const BONES = { root: [null, 0, 0, 0], pelvis: ['root', 0, 4, 0], spine: ['pelvis', 0, 4.6, 0], chest: ['spine', 0, 5.4, 0], head: ['chest', 0, 6.62, .03], 'arm*': ['chest', .8, 6.05, 0], 'fore*': ['arm*', .98, 4.72, 0], 'hand*': ['fore*', 1.04, 3.45, .06], 'leg*': ['pelvis', .36, 3.95, 0], 'shin*': ['leg*', .4, 2.1, .06], 'foot*': ['shin*', .4, .35, 0] };
 
@@ -19,7 +20,7 @@ let eyeMat; const std = (color, rough = .8, o = {}) => new THREE.MeshStandardMat
 
 function build(s, G) {
   G *= 1.2; // a little coarser than it could be: nobody sees it, and people are the heaviest thing in a fight
-  const S = s.skin, dark = shade(S, .78), lip = '#' + new THREE.Color(S).lerp(new THREE.Color('#a8322e'), .45).getHexString(), H = s.grey ? '#d9d5cc' : '#17100d', long = s.low === 'veshti', skirt = s.low === 'skirt';
+  const S = s.skin, dark = shade(S, .78), lip = '#' + new THREE.Color(S).lerp(new THREE.Color('#a8322e'), .45).getHexString(), H = s.hairc || (s.grey ? '#d9d5cc' : '#17100d'), long = s.low === 'veshti' || s.low === 'long', skirt = s.low === 'skirt';
   const part = (prims, o) => { const g = buildCreature({ size: 1, k: .1, cell: .076 * G, rough: .6, fur: .05, glow: '#5a2210', bones: BONES, prims, ...o }); let m; g.traverse(q => { if (q.isSkinnedMesh) m = q; }); return [g, m]; };
   const [g, skin] = part([
     cap('chest', [0, 6.1, -.02], [0, 6.5, 0], .25, .22, S), cap('head', [0, 6.5, 0], [0, 6.95, .04], .22, .24, S),
@@ -77,6 +78,7 @@ function build(s, G) {
   if (s.girl) put('head', new THREE.Mesh(new THREE.SphereGeometry(.036, 10, 8), std('#b3101c', .5)), 0, 7.57, .635); if (s.flower) for (let i = 0; i < 9; i++) { const a = i / 8 * Math.PI; put('head', new THREE.Mesh(new THREE.SphereGeometry(.085, 8, 6), std('#fffdf4', .7)), Math.cos(a) * .34, 7.5 + Math.sin(a) * .3, -.72); }
   if (s.hair === 'cap') { const m = std(s.capc, .85), dome = new THREE.Mesh(new THREE.SphereGeometry(.7, 24, 12, 0, 6.3, 0, 1.45), m); dome.scale.set(.98, .84, 1.02); put('head', dome, 0, 7.6, -.03); const peak = new THREE.Mesh(new THREE.CylinderGeometry(.46, .46, .05, 24, 1, false, -Math.PI / 2, Math.PI), m); peak.scale.z = 1.05; peak.rotation.x = .14; put('head', peak, 0, 7.66, .48); }
   if (s.band) { const b = new THREE.Mesh(new THREE.TorusGeometry(.635, .055, 8, 32), std(s.band)); b.rotation.x = Math.PI / 2 - .12; put('head', b, 0, 7.72, -.02); }
+  wearing(s, BONES, B);
   const hands = {}; for (const [n, m] of [['L', -1], ['R', 1]]) { const h = hands[n] = {}; for (const p of n === 'R' ? ['rest', 'bow', 'drawn', 'sprung', 'fist'] : ['rest', 'pinch', 'let', 'fist']) { const o = smallHand(p, smat); o.scale.set(m, 1, 1); o.visible = p === 'rest'; if (m < 0) { o.material = smat.clone(); o.material.onBeforeCompile = smat.onBeforeCompile; o.material.customProgramCacheKey = smat.customProgramCacheKey; } B['hand' + n].add(o); h[p] = o; } }
   g.traverse(o => { if (o.isSkinnedMesh) { o.frustumCulled = false; } }); const mien = makeFace({ put, S, skull, lidM, eyes, lids, brows, smile, shades: dark2 });
   return { g, B, hands, eyes, lids, mien };

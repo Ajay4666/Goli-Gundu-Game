@@ -1,6 +1,6 @@
 # Goli Gundu (கோலி குண்டு)
 
-A 3D game of village marbles for the browser. Play against the computer, or online with friends in a room. Choose from 32 characters, 24 marbles and five places: the village, the beach, the tea stall, the school and a clearing in the Amazon forest. Play alone against everybody, or in two teams: 2 v 2, 3 v 3, 4 v 4 or 5 v 5.
+A 3D game of village marbles for the browser. Play against the computer, or online with friends in a room. Choose from 48 characters (16 of them dressed up: a robot, a king, a banana and others), 40 marbles and five places: the village, the beach, the tea stall, the school and a clearing in the Amazon forest. Play alone against everybody, or in two teams: 2 v 2, 3 v 3, 4 v 4 or 5 v 5.
 
 ## Play
 
@@ -68,8 +68,10 @@ Run `npm install` once, then `npm run build` after each change.
 | `src/stage.js` | The evening arena: torches, flags, sparks |
 | `src/shatter.js` | A marble breaking into pieces of glass |
 | `src/ai.js` | How well the computer plays (`SKILL`) |
-| `src/marble.js` | Marble designs (`LOOKS`) |
-| `src/people.js` | The 32 characters: names, clothes, hair. `src/portraits.webp` holds their pictures in the same order. |
+| `src/marble.js` | Marble designs (`LOOKS`) and their names. `src/marbles.webp` holds their pictures in the same order. |
+| `src/people.js` | The 48 characters: names, a funny line, clothes, hair, and what they wear (`wear`). `src/portraits.webp` holds their pictures in the same order. |
+| `src/fancy.js` | Crowns, helmets, capes, the duck and the other things people wear |
+| `src/show.js` | The living preview while choosing a character and a marble |
 | `src/kids.js`, `src/hand.js`, `src/world.js` | Bodies and movement, hands, sky and village |
 | `src/face.js` | Faces: the moods (`MOODS`), and which of them come by themselves as a marble gets damaged (`IDLE`) |
 | `src/weather.js`, `src/wind.js` | How wind, flying sand, rain and water look. Which weather comes, and how often, is in `SKIES`, `WINDY` and `RAINY` in `src/rules.js`. |
