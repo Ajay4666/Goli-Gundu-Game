@@ -6,6 +6,8 @@ const POINTS = 10;
 export const GOAL = [10, 500, 10], goalOf = v => { const [a, b, s] = GOAL; return Math.min(b, Math.max(a, Math.round((+v || 30) / s) * s)); };
 /** Seconds to aim each shot. */
 export const SHOT = 15;
+/** The steepest throw, in radians: 80 degrees. */
+export const STEEP = 1.4;
 export const MARBLES = 40, CHARACTERS = 48; // how many designs there are to choose from
 export const lineOf = kind => kind === 'hole' ? FAR : LINE;
 

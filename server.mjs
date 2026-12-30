@@ -5,7 +5,7 @@
 import http from 'http'; import fs from 'fs'; import os from 'os'; import path from 'path'; import { randomInt, randomUUID } from 'crypto'; import { fileURLToPath } from 'url'; import { WebSocketServer } from 'ws';
 import { setCourt, step, launch, MAPS } from './src/physics.js';
 import { PEOPLE } from './src/people.js';
-import { newGame, mine, forAI, crossed, touched, damage, settle, aimedAt, hunters, verdict, goalOf, MARBLES, CHARACTERS, SHOT, ROOM_SIZES, leave } from './src/rules.js';
+import { newGame, mine, forAI, crossed, touched, damage, settle, aimedAt, hunters, verdict, goalOf, MARBLES, CHARACTERS, SHOT, ROOM_SIZES, leave, STEEP } from './src/rules.js';
 import { think } from './src/ai.js';
 import { newDuel, order, tickDuel, brain, LIMIT } from './src/duel.js';
 const dir = path.dirname(fileURLToPath(import.meta.url)), local = process.argv.includes('--local'), port = +(process.env.PORT || 8000);
@@ -157,8 +157,8 @@ wss.on('connection', ws => {
     if (m.t === 'fight') return wish(r, me, m);
     if (m.t === 'punch') { const f = r.duel, s = !f || m.seq !== f.seq ? -1 : me === f.a ? 0 : me === f.b ? 1 : -1; if (s >= 0 && order(f.D, s, m.move, m.v)) f.fresh = true; return; }
     if (m.t === 'sync' && on) return send(ws, state(r, me)); if (m.t === 'ready' && on && m.seq === r.seq) return begin(r, me);
-    if (on && G.turn === me && m.t === 'aim') return all(r, { t: 'aim', who: me, a: num(m.a, -100, 100), p: num(m.p, 0, 1), e: num(m.e, 0, 1.2) }, ws);
-    if (on && G.pend == null && may(G, me) && m.t === 'shoot' && m.seq === r.seq) { return shot(r, num(m.a, -100, 100), num(m.p, .05, 1), num(m.e, 0, 1.2), false); }
+    if (on && G.turn === me && m.t === 'aim') return all(r, { t: 'aim', who: me, a: num(m.a, -100, 100), p: num(m.p, 0, 1), e: num(m.e, 0, STEEP) }, ws);
+    if (on && G.pend == null && may(G, me) && m.t === 'shoot' && m.seq === r.seq) { return shot(r, num(m.a, -100, 100), num(m.p, .05, 1), num(m.e, 0, STEEP), false); }
   });
   ws.on('close', () => { clearInterval(calm); drop(ws); });
 });

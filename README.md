@@ -29,9 +29,10 @@ Friends on the same Wi-Fi use the "On your network" address. A firewall may need
 | --- | --- |
 | Left and right buttons, arrow keys | Aim. Hold to turn faster, all the way round. |
 | Up and down buttons, arrow keys or mouse wheel | Height: roll along the sand or shoot through the air |
-| Pull the pink knob down, then let go | Power from 0 to 100%, then flick. To cancel: push it up into **Cancel**, the top part of the same bar (red on a phone). |
-| On a phone: swipe anywhere on the screen | There are no keys. Left and right turn: slow aims finely, quick turns further, and a finger that stays at the edge goes on turning. Up and down change the height. A swipe never shoots. |
-| Grab anywhere on the screen (on a phone: grab your marble), pull back in any direction, let go | Aim and power together, like a catapult: the marble flies the opposite way, all 360 degrees. To cancel: go back to the start, let go on **Cancel**, touch with a second finger, or press Esc or the right mouse button. |
+| Pull the pink knob down, then let go | Power from 0 to 100%, then flick. To cancel: push it up into **Cancel**, the top part of the same bar. |
+| On a phone: pull your marble in the small tube down, then let go | One thumb sets both: down is the power, sliding left while you pull is the height (right is lower again). To cancel: push it up into the red hole. |
+| On a phone: swipe anywhere on the screen | There are no keys. Left and right turn: slow aims finely, quick turns further, and a finger that stays at the edge goes on turning. Up and down change the height, up to 80 degrees. A swipe never shoots, and it works while the other thumb pulls. |
+| Grab anywhere on the screen (on a phone: grab your marble), pull back in any direction, let go | Aim and power together, like a catapult: the marble flies the opposite way, all 360 degrees. To cancel: go back to the start, let go on **Cancel**, tap with a second finger, or press Esc or the right mouse button. |
 | Hold Space, then let go | Power and flick by keyboard. Esc cancels. |
 | **How to play** | Pictures of the controls. They also open before your first match. |
 | Esc | Menu and rules |
