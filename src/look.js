@@ -3,24 +3,27 @@
 import * as THREE from 'three';
 const NEAR = `uniform highp sampler2D tD; uniform mat4 iP; varying vec2 u; float dep(vec2 p){ return texture2D(tD,p).x; } vec3 at(vec2 p,float d){ vec4 q=iP*vec4(vec3(p,d)*2.-1.,1.); return q.xyz/q.w; } `;
 export function makeLook(gl, phone) {
-  const can = gl.extensions.has('EXT_color_buffer_float') || gl.extensions.has('EXT_color_buffer_half_float'); if (!can) return { level: 0, size() {}, render: (s, c) => gl.render(s, c), warm: (s, c) => gl.compile(s, c) };
-  const half = { type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: false }, main = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }); main.depthTexture = new THREE.DepthTexture(4, 4, THREE.UnsignedIntType);
-  const ao = [0, 1].map(() => new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false, format: THREE.RGFormat, type: THREE.HalfFloatType })), glow = [0, 1, 2, 3].map(() => new THREE.WebGLRenderTarget(4, 4, half)), back = [0, 1, 2].map(() => new THREE.WebGLRenderTarget(4, 4, half));
+  const can = gl.extensions.has('EXT_color_buffer_float') || gl.extensions.has('EXT_color_buffer_half_float'); if (!can) return { level: 0, less() {}, size() {}, render: (s, c) => gl.render(s, c), warm: (s, c) => gl.compile(s, c) };
+  const half = { type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: false }, main = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 0 }); main.depthTexture = new THREE.DepthTexture(4, 4, THREE.UnsignedIntType);
+  const ao = [0, 1].map(() => new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false, format: THREE.RGFormat, type: THREE.HalfFloatType })), glow = [0, 1, 2].map(() => new THREE.WebGLRenderTarget(4, 4, half)), back = [0, 1].map(() => new THREE.WebGLRenderTarget(4, 4, half));
   const scene = new THREE.Scene(), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 2, 0, 0, 2], 2)); const tri = new THREE.Mesh(g, null); tri.frustumCulled = false; scene.add(tri);
   const pass = (uniforms, fragmentShader, o = {}) => new THREE.ShaderMaterial({ uniforms, depthTest: false, depthWrite: false, toneMapped: false, vertexShader: 'varying vec2 u; void main(){ u=uv; gl_Position=vec4(position.xy,0.,1.); }', fragmentShader, ...o }), U = v => ({ value: v }), iP = U(new THREE.Matrix4()), px = U(new THREE.Vector2()), tD = U(main.depthTexture);
   const run = (m, to) => { tri.material = m; gl.setRenderTarget(to); gl.render(scene, cam); };
   const aoM = pass({ tD, iP, px, k: U(1) }, NEAR + `uniform vec2 px; uniform float k; void main(){ float d=dep(u); if(d>=1.){ gl_FragColor=vec4(1.,999.,0.,1.); return; } vec3 p=at(u,d); float z=-p.z; if(z>95.){ gl_FragColor=vec4(1.,z,0.,1.); return; }
     vec2 e=px*2.; vec3 r=at(u+vec2(e.x,0.),dep(u+vec2(e.x,0.)))-p, l=p-at(u-vec2(e.x,0.),dep(u-vec2(e.x,0.))), t=at(u+vec2(0.,e.y),dep(u+vec2(0.,e.y)))-p, b=p-at(u-vec2(0.,e.y),dep(u-vec2(0.,e.y))); vec3 n=normalize(cross(abs(r.z)<abs(l.z)?r:l,abs(t.z)<abs(b.z)?t:b));
     float R=clamp(z*.075,.45,3.2), s=R*k/z, a=6.2832*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))), sum=0.;
-    for(int i=0;i<11;i++){ float f=(float(i)+.5)/11.; vec2 o=vec2(cos(a),sin(a))*f*s; o.x*=px.x/px.y; a+=2.39996; vec2 q=u+o; vec3 v=at(q,dep(q))-p; float vv=dot(v,v); sum+=max(0.,dot(v,n)-.012*z-.01)/(vv+.02*R)*smoothstep(R*R*1.6,R*R*.2,vv); }
-    gl_FragColor=vec4(mix(clamp(1.-sum*R*.17,.0,1.),1.,smoothstep(50.,95.,z)),z,0.,1.); }`);
+    for(int i=0;i<8;i++){ float f=(float(i)+.5)/8.; vec2 o=vec2(cos(a),sin(a))*f*s; o.x*=px.x/px.y; a+=2.39996; vec2 q=u+o; vec3 v=at(q,dep(q))-p; float vv=dot(v,v); sum+=max(0.,dot(v,n)-.012*z-.01)/(vv+.02*R)*smoothstep(R*R*1.6,R*R*.2,vv); }
+    gl_FragColor=vec4(mix(clamp(1.-sum*R*.234,.0,1.),1.,smoothstep(50.,95.,z)),z,0.,1.); }`);
   const blurM = pass({ tA: U(null), dir: U(new THREE.Vector2()) }, 'uniform sampler2D tA; uniform vec2 dir; varying vec2 u; void main(){ vec2 c=texture2D(tA,u).rg; float s=c.r, w=1.; for(int i=-3;i<=3;i++){ if(i==0) continue; vec2 q=texture2D(tA,u+dir*float(i)).rg; float k=exp(-float(i*i)*.12)*max(0.,1.-abs(q.g-c.g)/(.05*c.g+.05)); s+=q.r*k; w+=k; } gl_FragColor=vec4(s/w,c.g,0.,1.); }');
   const downM = pass({ tA: U(null), e: U(new THREE.Vector2()), first: U(0) }, 'uniform sampler2D tA; uniform vec2 e; uniform float first; varying vec2 u; vec3 s(vec2 o){ vec3 c=min(texture2D(tA,u+o*e).rgb,vec3(24.)); if(first>.5){ float l=max(c.r,max(c.g,c.b)); c*=smoothstep(1.05,2.6,l)/(1.+l*.12); } return c; } void main(){ gl_FragColor=vec4(s(vec2(0.))*.25+(s(vec2(-1.,-1.))+s(vec2(1.,-1.))+s(vec2(-1.,1.))+s(vec2(1.,1.)))*.1875,1.); }');
   const upM = pass({ tA: U(null), tB: U(null), e: U(new THREE.Vector2()) }, 'uniform sampler2D tA,tB; uniform vec2 e; varying vec2 u; void main(){ vec3 c=vec3(0.); for(int x=-1;x<2;x++)for(int y=-1;y<2;y++) c+=texture2D(tA,u+vec2(x,y)*e).rgb*(x==0?2.:1.)*(y==0?2.:1.)/16.; gl_FragColor=vec4(texture2D(tB,u).rgb+c*.85,1.); }');
   const endM = pass({ tC: U(main.texture), tA: U(null), tB: U(null), px, on: U(new THREE.Vector2(1, 1)) }, `uniform sampler2D tC,tA,tB; uniform vec2 px,on; varying vec2 u; vec3 sq(vec3 c){ return c/(1.+max(c.r,max(c.g,c.b))); }
     void main(){ vec3 c=texture2D(tC,u).rgb, m=sq(c), a=sq(texture2D(tC,u+vec2(px.x,0.)).rgb), b=sq(texture2D(tC,u-vec2(px.x,0.)).rgb), d=sq(texture2D(tC,u+vec2(0.,px.y)).rgb), e=sq(texture2D(tC,u-vec2(0.,px.y)).rgb);
-      vec3 lo=min(m,min(min(a,b),min(d,e))), hi=max(m,max(max(a,b),max(d,e))); m=clamp(m+(m*4.-a-b-d-e)*.16,lo*.92,min(hi*1.06,vec3(.995))); c=m/(1.-max(m.r,max(m.g,m.b)));
-      if(on.x>.5){ float o=texture2D(tA,u).r; c*=mix(vec3(1.),mix(vec3(.30,.20,.17),vec3(1.),o),.92); } if(on.y>.5) c+=texture2D(tB,u).rgb*.11;
+      vec3 lo=min(m,min(min(a,b),min(d,e))), hi=max(m,max(max(a,b),max(d,e))); const vec3 Y=vec3(.3,.6,.1); float lm=sqrt(dot(m,Y)), la=sqrt(dot(a,Y)), lb=sqrt(dot(b,Y)), ld=sqrt(dot(d,Y)), le=sqrt(dot(e,Y)), top=max(lm,max(max(la,lb),max(ld,le))), low=min(lm,min(min(la,lb),min(ld,le)));
+      if(top-low>max(.035,top*.13)){ /* a hard edge: smooth it along its own direction */ float nw=sqrt(dot(sq(texture2D(tC,u+px*vec2(-1.,1.)).rgb),Y)), ne=sqrt(dot(sq(texture2D(tC,u+px).rgb),Y)), sw=sqrt(dot(sq(texture2D(tC,u-px).rgb),Y)), se=sqrt(dot(sq(texture2D(tC,u+px*vec2(1.,-1.)).rgb),Y));
+        vec2 w=vec2(-((nw+ne)-(sw+se))-2.*(ld-le),((ne+se)-(nw+sw))+2.*(la-lb)); w=clamp(w/(min(abs(w.x),abs(w.y))+(nw+ne+sw+se)*.03),-6.,6.)*px; vec3 s1=.5*(sq(texture2D(tC,u-w*.1667).rgb)+sq(texture2D(tC,u+w*.1667).rgb)), s2=s1*.5+.25*(sq(texture2D(tC,u-w*.5).rgb)+sq(texture2D(tC,u+w*.5).rgb)); float l2=sqrt(dot(s2,Y)), mn=min(low,min(min(nw,ne),min(sw,se))), mx=max(top,max(max(nw,ne),max(sw,se))); m=min(l2<mn||l2>mx?s1:s2,vec3(.995)); }
+      else m=clamp(m+(m*4.-a-b-d-e)*.18,lo*.92,min(hi*1.06,vec3(.995))); c=m/(1.-max(m.r,max(m.g,m.b)));
+      if(on.x>.5){ float o=texture2D(tA,u).r; c*=mix(vec3(1.),mix(vec3(.30,.20,.17),vec3(1.),o),.92); } if(on.y>.5) c+=texture2D(tB,u).rgb*.14;
       gl_FragColor=vec4(c,1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
@@ -28,13 +31,13 @@ export function makeLook(gl, phone) {
   const S = new THREE.Vector2();
   return {
     /** 2: everything, 1: without the contact shading, 0: only colour. */
-    level: phone ? 1 : 2, get target() { return main; },
-    size() { gl.getDrawingBufferSize(S); const w = Math.max(4, S.x), h = Math.max(4, S.y); if (main.width === w && main.height === h) return; main.setSize(w, h); for (const t of ao) t.setSize(w >> 1, h >> 1); glow.forEach((t, i) => t.setSize(Math.max(2, w >> i + 1), Math.max(2, h >> i + 1))); back.forEach((t, i) => t.setSize(Math.max(2, w >> i + 1), Math.max(2, h >> i + 1))); px.value.set(1 / w, 1 / h); },
+    level: phone ? 1 : 2, less() { this.level--; }, get target() { return main; },
+    size() { gl.getDrawingBufferSize(S); const w = Math.max(4, S.x), h = Math.max(4, S.y); if (main.width === w && main.height === h) return; main.setSize(w, h); for (const t of ao) t.setSize(w >> 1, h >> 1); glow.forEach((t, i) => t.setSize(Math.max(2, w >> i + 2), Math.max(2, h >> i + 2))); back.forEach((t, i) => t.setSize(Math.max(2, w >> i + 2), Math.max(2, h >> i + 2))); px.value.set(1 / w, 1 / h); },
     warm(s, c) { this.size(); gl.setRenderTarget(main); gl.compile(s, c); gl.setRenderTarget(null); },
     render(s, c) {
       this.size(); gl.setRenderTarget(main); gl.render(s, c); const L = this.level;
       if (L > 1) { iP.value.copy(c.projectionMatrixInverse); aoM.uniforms.k.value = .5 * c.projectionMatrix.elements[5]; run(aoM, ao[0]); const b = blurM.uniforms; b.tA.value = ao[0].texture; b.dir.value.set(px.value.x * 2, 0); run(blurM, ao[1]); b.tA.value = ao[1].texture; b.dir.value.set(0, px.value.y * 2); run(blurM, ao[0]); }
-      if (L > 0) { let from = main; const d = downM.uniforms; glow.forEach((t, i) => { d.tA.value = from.texture; d.e.value.set(1 / from.width, 1 / from.height); d.first.value = i ? 0 : 1; run(downM, t); from = t; }); const q = upM.uniforms; for (let i = 2; i >= 0; i--) { q.tA.value = from.texture; q.tB.value = glow[i].texture; q.e.value.set(1 / from.width, 1 / from.height); run(upM, back[i]); from = back[i]; } }
+      if (L > 0) { let from = main; const d = downM.uniforms; glow.forEach((t, i) => { d.tA.value = from.texture; d.e.value.set(i ? 1 / from.width : 1.5 / from.width, i ? 1 / from.height : 1.5 / from.height); d.first.value = i ? 0 : 1; run(downM, t); from = t; }); const q = upM.uniforms; for (let i = 1; i >= 0; i--) { q.tA.value = from.texture; q.tB.value = glow[i].texture; q.e.value.set(1 / from.width, 1 / from.height); run(upM, back[i]); from = back[i]; } }
       const e = endM.uniforms; e.tA.value = ao[0].texture; e.tB.value = back[0].texture; e.on.value.set(L > 1 ? 1 : 0, L > 0 ? 1 : 0); run(endM, null);
     },
   };

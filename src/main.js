@@ -530,7 +530,7 @@ function tick(real, gone = real) {
 let odd = false, prev = 0, calmFor = 0, tried = 0; const ft = []; function frame(now) {
   requestAnimationFrame(frame); const raw = (now - prev) / 1000, dt = Math.min(.05, raw || .016); prev = now; tick(dt, room ? raw : Math.min(raw, .25)); if (odd = !odd) gl.shadowMap.needsUpdate = true; view.render(scene, cam); // shadows are drawn anew on every second frame
   if (raw > .25) return void (ft.length = 0); ft.push(raw); if (ft.length < 90) return; const usual = ft.sort((a, b) => a - b)[45], stuck = ft[86] > .05; ft.length = 0;
-  if ((usual > 1 / 48 || stuck) && view.level > 1) { view.level = 1; calmFor = 0; } /* first the contact shading goes, then pixels */ else if ((usual > 1 / 48 || stuck) && scaleDown > .55) { if (scaleDown < .7) view.level = 0; if (calmFor) tried++; scaleDown = Math.max(.55, scaleDown * .88); calmFor = 0; resize(); }
+  if ((usual > 1 / 48 || stuck) && view.level > 1) { view.less(); calmFor = 0; } /* first the contact shading goes, then pixels */ else if ((usual > 1 / 48 || stuck) && scaleDown > .55) { if (scaleDown < .7 && view.level) view.less(); if (calmFor) tried++; scaleDown = Math.max(.55, scaleDown * .88); calmFor = 0; resize(); }
   else if (!stuck && usual < 1 / 57 && scaleDown < 1 && tried < 2 && ++calmFor > 8) { scaleDown = Math.min(1, scaleDown / .88); calmFor = 1; resize(); }
 }
 
