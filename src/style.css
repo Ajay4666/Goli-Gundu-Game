@@ -198,6 +198,6 @@ h1{font-size:56px;font-weight:700;line-height:.95}#title header p{font-size:26px
 @media(max-height:500px){#score.many~#toast{left:calc(50% + 74px);max-width:calc(100% - 420px)}}
 
 #tags .ouch{z-index:3}#tags .ouch .face{animation:ouch .9s both}@keyframes ouch{0%,100%{transform:none}12%{transform:scale(1.9) rotate(-9deg)}28%{transform:scale(1.8) rotate(9deg)}44%{transform:scale(1.7) rotate(-7deg)}60%{transform:scale(1.5) rotate(5deg)}}
-@media(prefers-reduced-motion:reduce){#tags .ouch .face,#pops .hurt i{animation:none}}
-#pops{z-index:4}#pops .hurt{position:absolute;left:0!important;top:0!important;animation:hurt 2.2s both!important;color:#f01616;font-size:calc(58px*var(--k));font-weight:800;line-height:.9;white-space:nowrap;-webkit-text-stroke:9px #fff;paint-order:stroke fill;text-shadow:none;filter:drop-shadow(0 3px 0 #2b130b) drop-shadow(0 0 5px #2b130b99)}#pops .hurt[hidden]{display:none}@keyframes hurt{0%{opacity:0;scale:2.1}8%{opacity:1;scale:.9}14%{scale:1.12}20%,80%{opacity:1;scale:1}100%{opacity:0;scale:.9}}@media(max-width:620px),(max-height:500px){#pops .hurt{font-size:calc(46px*var(--k));-webkit-text-stroke-width:7px}}
+@media(prefers-reduced-motion:reduce){#tags .ouch .face{animation:none}}
+#pops{z-index:4}
 @media(max-width:620px){#fMap b,#rMap button{font-size:12.5px}#fMap,#rSet #rMap{gap:5px}}

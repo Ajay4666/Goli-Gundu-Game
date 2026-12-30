@@ -184,7 +184,7 @@ function touch3(kind, b, v, s) {
 }
 const whose = i => G.players[i].name === 'You' ? 'Your' : G.players[i].name + "'s";
 function struck({ who, d, centre = 1, broken, ball }, a, b, v) {
-  const p = clamp(d / 9, .12, 1), hitter = ball === a ? b : a, dx = ball.x - hitter.x, dz = ball.z - hitter.z, l = Math.hypot(dx, dz) || 1; if (broken) burst(ball, dx / l, dz / l, v); else { impact((a.x + b.x) / 2, height(ball.x, ball.z) + R + (ball.h || 0), (a.z + b.z) / 2, p, ball.look, 6 + p * 14 | 0); snd.smash(p); } hurtNote(ball, d); wear(who); draw();
+  const p = clamp(d / 9, .12, 1), hitter = ball === a ? b : a, dx = ball.x - hitter.x, dz = ball.z - hitter.z, l = Math.hypot(dx, dz) || 1; if (broken) burst(ball, dx / l, dz / l, v); else { impact((a.x + b.x) / 2, height(ball.x, ball.z) + R + (ball.h || 0), (a.z + b.z) / 2, p, ball.look, 6 + p * 14 | 0); snd.smash(p); } if (!broken) pop(ball, `-${d}`, 'dmg'); wear(who); draw();
   if (broken) { snd.shatter(); toast('Shattered!', `-${d}. ${whose(who)} marble is broken`, "hit", 2600); } else toast(d >= 10 ? 'Perfect hit!' : centre > .94 && d >= 4 ? 'Centre hit!' : d >= 7 ? 'Smash!' : centre < .65 ? 'Side hit' : d >= 3 ? 'Hit!' : 'Tap', who === own() ? `Your marble loses ${d} life` : `${whose(who)} marble loses ${d} life`, 'hit', 1700);
   kids[cur().char]?.mood(broken || d >= 10 ? 'laugh' : d >= 5 ? 'grin' : 'cheeky', 3); if (kids[G.players[who].char]?.g.visible) kids[G.players[who].char].mood('shock', 2); ouch = { who, t: performance.now() };
   if (broken) brawl = { a: hunters(G, who)[0]?.who ?? G.turn, last: G.turn, b: who, x: 0, z: 0, t: 0, step: 'due', spot: [ball.x, ball.z, dx / l, dz / l] };
@@ -328,13 +328,6 @@ function over() {
 function label(id, t, on) { const b = $(id); b.title = t; b.setAttribute('aria-label', t); b.classList.toggle('on', !!on); }
 let toastT = 0; function toast(big, small = '', cls = '', ms = 1900) { const t = $('#toast'), [b, s] = t.children; b.textContent = big; s.textContent = small; s.hidden = !small; t.className = cls; void t.offsetWidth; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), ms); }
 const proj = v3(0, 0, 0); function screen(b, up) { proj.set(b.x, height(b.x, b.z) + up, b.z).project(cam); return proj.z < 1 ? [(proj.x + 1) / 2 * innerWidth, (1 - proj.y) / 2 * innerHeight] : null; }
-/** The life a hit takes: big, above the name of the marble, and it goes along with the marble, so that nobody misses it. */
-const notes = []; function hurtNote(b, d) { const e = document.createElement('b'); e.textContent = `-${d}`; e.className = 'hurt'; e.style.setProperty('--k', .82 + d * .028); for (const n of notes) if (n.b === b) n.t = 9; $('#pops').append(e); notes.push({ b, e, t: 0 }); }
-function noteTick(dt) {
-  for (let i = notes.length; i--;) { const n = notes[i], p = (n.t += dt) < 2.2 && G && mode !== 'fight' ? screen(n.b, .6 + (n.b.h || 0)) : null; if (n.t >= 2.2 || !G || mode === 'fight') { n.e.remove(); notes.splice(i, 1); continue; } if (!p) { n.e.hidden = true; continue; } n.e.hidden = false;
-    const small = innerWidth < 620 || innerHeight < 500, news = $('#toast'), h = n.e.offsetHeight, roof = (news.classList.contains('on') ? news.getBoundingClientRect().bottom : small ? 100 : 70) + h + 6; let y = p[1] - (small ? 46 : 52); if (y < roof) y = Math.max(roof, p[1] + h + (small ? 34 : 44)); // no room between the message and the name: below the marble
-    n.e.style.transform = `translate(${clamp(p[0], 60, innerWidth - 60)}px,${clamp(y, roof, innerHeight - 20)}px) translate(-50%,-100%)`; }
-}
 function pop(b, s, cls = '', up = .7) { const p = screen(b, up); if (!p) return; const e = document.createElement('b'); e.textContent = s; e.className = cls; e.style.left = clamp(p[0] - 18, 12, innerWidth - (cls ? 190 : 60)) + 'px'; e.style.top = clamp(p[1] - 30, 80, innerHeight - 60) + 'px'; $('#pops').append(e); setTimeout(() => e.remove(), 1100); }
 function draw() { const line = G.order || G.line || G.players.map((_, i) => i); $('#score').className = G.players.length > 4 ? G.teams ? 'many duo' : 'many' : ''; $('#score').style.setProperty('--rows', G.teams ? G.players.length / 2 + 1 : Math.ceil(G.players.length / 2)); $('#score').innerHTML = (G.teams ? [0, 1].flatMap(t => [-1 - t, ...line.filter(i => G.players[i].team === t)]) : line).map(i => [G.players[i], i]).map(([p, i]) => i < 0 ? `<li class="team t${-1 - i}"><span>${TEAMS[-1 - i]}${vs() !== 'pals' && G.players[own()].team === -1 - i ? ' (you)' : ''}</span><b>${points(G, G.players.findIndex(q => q.team === -1 - i))}</b></li>` : `<li data-t="${p.team ?? ''}"${i === G.turn && !G.over ? ' class="now" aria-current="true"' : p.out ? ' class="dead"' : ''}><i class="gem" style="${gem(p.look)}"></i><span>${esc(p.name)}</span><b>${opening() && !G.queue.includes(i) ? '✓' : p.score}${G.kind === 'pits' ? '/' + COURSE.length : ''}</b>${G.kind === 'hole' ? `<u class="${p.life < 35 ? 'low' : p.life < 65 ? 'mid' : ''}" data-n="${Math.ceil(p.life)}"><i style="width:${p.life}%"></i></u>` : ''}</li>`).join(''); }
 const touch = matchMedia('(pointer: coarse)').matches;
@@ -529,7 +522,7 @@ function tick(real, gone = real) {
     if (G) showHand(mine(G), dt);
   }
   if (G && mode !== 'over') { const b = mine(G) || G.balls[0] || HOLE; watch.set(b.x, 0, b.z); mode === 'fight' ? world.follow(brawl.x, brawl.z) : world.follow(b.x, b.z); } else watch.set(1, 0, 11);
-  kids.forEach((k, i) => k.tick(calm ? 0 : time, dt, watch)); camera(real); clear(); layStones(); markHole(); tags(); noteTick(real); snd.ambience(real, mode === 'fight');
+  kids.forEach((k, i) => k.tick(calm ? 0 : time, dt, watch)); camera(real); clear(); layStones(); markHole(); tags(); snd.ambience(real, mode === 'fight');
   let live = false; for (let i = 0; i < DUST; i++) { const v = dust.v[i], j = i * 3; if (dust.p[j + 1] < -9) continue; live = true; v[1] -= 7 * dt; dust.p[j] += v[0] * dt; dust.p[j + 1] += v[1] * dt; dust.p[j + 2] += v[2] * dt; if (v[1] < 0 && dust.p[j + 1] < height(dust.p[j], dust.p[j + 2])) dust.p[j + 1] = -99; } if (live) dustGeo.attributes.position.needsUpdate = true;
   sand.flush();
 }

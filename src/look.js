@@ -71,8 +71,8 @@ export function grain(s, still) {
       #else
         float f=1.;
       #endif
-      c*=1.+gk*f*((m.r-.5)*mix(.62,1.5,wd)+(big-.5)*.55+(m.g-.5)*.16*(1.-smoothstep(8.,40.,gd)));
-      ${still ? 'c=mix(c,mix(c,vec3(.36,.22,.12),.45)*.72,gk*(1.-an.y)*.62*(1.-smoothstep(-.1,1.7,vG.y+(m.r-.5)*2.4)));' : ''}
+      c*=1.+gk*f*((m.r-.5)*mix(.46,1.4,wd)+(big-.5)*.36+.03+(m.g-.5)*.16*(1.-smoothstep(8.,40.,gd)));
+      ${still ? 'c=mix(c,mix(c,vec3(.36,.22,.12),.4)*.78,gk*(1.-an.y)*.55*(1.-smoothstep(-.1,1.3,vG.y+(m.r-.5)*2.4)));' : ''}
       diffuseColor.rgb=max(c,0.); if(gd<60.){ vec2 k2=k*1.7; vec2 x=texture2D(tG,a*k2).rg-.5, y=texture2D(tG,b*k2).rg-.5, z=texture2D(tG,e*k2+.4).rg-.5; gBump=(vec3(0.,x.y,x.x)*an.x+vec3(y.x,0.,y.y)*an.y+vec3(z.x,z.y,0.)*an.z)*f*mix(.75,1.1,wd)*(1.-smoothstep(25.,60.,gd)); } } }`)
     .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal=normalize(normal-(viewMatrix*vec4(gBump,0.)).xyz);');
 }
