@@ -1,0 +1,20 @@
+{
+  "name": "goli-gundu",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild src/main.js --bundle --minify --format=iife --outfile=game.js --loader:.woff2=dataurl --loader:.woff=dataurl --loader:.webp=dataurl",
+    "watch": "esbuild src/main.js --bundle --format=iife --outfile=game.js --loader:.woff2=dataurl --loader:.woff=dataurl --loader:.webp=dataurl --watch",
+    "start": "node server.mjs",
+    "start:local": "node server.mjs --local"
+  },
+  "dependencies": {
+    "@fontsource/alegreya-sans": "^6.0.1",
+    "@fontsource/almendra": "^6.0.0",
+    "@fontsource/baloo-thambi-2": "^6.0.1",
+    "esbuild": "^0.28.2",
+    "three": "^0.180.0",
+    "ws": "^8.23.4"
+  }
+}

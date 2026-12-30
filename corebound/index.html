@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Corebound</title>
+<meta name="claude:search" content="Corebound is an original 3D open-world science fiction action game played in the browser with keyboard and mouse. The player is Tavi, a young mechanic who becomes ten human heroes with different powers to explore an island, restart relays, fight robots and race.">
+<link rel="stylesheet" href="game.css"></head><body>
+<canvas id="view" tabindex="0"></canvas>
+<div id="fade"></div><div id="hurt"></div>
+<div id="hud" hidden>
+  <div id="aim"></div>
+  <section id="goal"><h2 id="gT"></h2><p id="gD"></p></section>
+  <section id="foe" hidden><b id="foeN"></b><div class="bar"><i id="foeB"></i></div></section>
+  <div id="marks"></div><div id="nums"></div>
+  <div id="place"></div><div id="toast"></div>
+  <div id="ask" hidden><kbd>E</kbd><span></span></div>
+  <section id="me"><canvas id="mini" width="180" height="180"></canvas><div><b id="who">Tavi</b><div class="bar hp"><i id="hp"></i></div><div class="bar gl"><i id="gl"></i></div><p id="abi"></p></div></section>
+  <nav id="strip"></nav>
+</div>
+<section id="talk" hidden><b></b><p></p><small>Press E or click to go on</small></section>
+<main id="title"><div><h1>Corebound</h1><p>Ten heroes live on in the core on your chest, each with one great power. Become any of them, and stop the machines that want them back.</p><div id="load"><div class="bar"><i id="ld"></i></div><span id="lt">Starting</span></div><div id="start" hidden><button id="go">Begin</button><button id="new" class="quiet" hidden>Start over</button></div></div></main>
+<section id="menu" hidden><header><h2>Map</h2><div class="tabs"><button data-t="map">Map</button><button data-t="beasts">Heroes</button><button data-t="help">Controls</button><button data-t="opts">Settings</button></div><button id="shut">Resume</button></header>
+  <div class="tab" id="t-map"><div id="mapbox"><canvas id="big" width="900" height="900"></canvas><div id="pins"></div></div><aside><h3>Progress</h3><div id="prog"></div><p>Choose a live relay on the map to travel there. You can't travel during a fight.</p></aside></div>
+  <div class="tab" id="t-beasts"></div>
+  <div class="tab" id="t-help"><dl><dt>W A S D</dt><dd>Move</dd><dt>Mouse</dt><dd>Look around</dd><dt>Space</dt><dd>Jump. Hold to fly as Velisk.</dd><dt>Shift</dt><dd>Sprint, or dodge roll when Tavi stands still</dd><dt>C</dt><dd>Dive while flying</dd><dt>Left click</dt><dd>Attack</dd><dt>Right click or F</dt><dd>Hero power (uses charge)</dd><dt>1 to 0</dt><dd>Become that hero</dd><dt>R</dt><dd>Turn back into Tavi</dd><dt>E</dt><dd>Talk, wake pods, start relays</dd><dt>M</dt><dd>Map</dd><dt>Esc or P</dt><dd>Pause</dd></dl></div>
+  <div class="tab" id="t-opts"><label>Graphics<select id="q"><option value="0">Low, for slow laptops</option><option value="1">Medium</option><option value="2">High</option></select></label><label>Sound effects<input id="vs" type="range" min="0" max="1" step=".05"></label><label>Music<input id="vm" type="range" min="0" max="1" step=".05"></label><label>Mouse speed<input id="ms" type="range" min=".3" max="2.5" step=".1"></label></div>
+</section>
+<script src="game.js"></script></body></html>

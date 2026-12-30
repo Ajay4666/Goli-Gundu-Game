@@ -1,0 +1,85 @@
+// The last step of every picture. The scene is first drawn with its full range of light, then: soft dark where things touch (AO),
+// a glow round very bright spots, a little sharpening and colour. `grain` and `glowLeaf` give plain surfaces their fine detail.
+import * as THREE from 'three';
+const NEAR = `uniform highp sampler2D tD; uniform mat4 iP; varying vec2 u; float dep(vec2 p){ return texture2D(tD,p).x; } vec3 at(vec2 p,float d){ vec4 q=iP*vec4(vec3(p,d)*2.-1.,1.); return q.xyz/q.w; } `;
+export function makeLook(gl, phone) {
+  const can = gl.extensions.has('EXT_color_buffer_float') || gl.extensions.has('EXT_color_buffer_half_float'); if (!can) return { level: 0, size() {}, render: (s, c) => gl.render(s, c), warm: (s, c) => gl.compile(s, c) };
+  const half = { type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: false }, main = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }); main.depthTexture = new THREE.DepthTexture(4, 4, THREE.UnsignedIntType);
+  const ao = [0, 1].map(() => new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false, format: THREE.RGFormat, type: THREE.HalfFloatType })), glow = [0, 1, 2, 3].map(() => new THREE.WebGLRenderTarget(4, 4, half)), back = [0, 1, 2].map(() => new THREE.WebGLRenderTarget(4, 4, half));
+  const scene = new THREE.Scene(), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 2, 0, 0, 2], 2)); const tri = new THREE.Mesh(g, null); tri.frustumCulled = false; scene.add(tri);
+  const pass = (uniforms, fragmentShader, o = {}) => new THREE.ShaderMaterial({ uniforms, depthTest: false, depthWrite: false, toneMapped: false, vertexShader: 'varying vec2 u; void main(){ u=uv; gl_Position=vec4(position.xy,0.,1.); }', fragmentShader, ...o }), U = v => ({ value: v }), iP = U(new THREE.Matrix4()), px = U(new THREE.Vector2()), tD = U(main.depthTexture);
+  const run = (m, to) => { tri.material = m; gl.setRenderTarget(to); gl.render(scene, cam); };
+  const aoM = pass({ tD, iP, px, k: U(1) }, NEAR + `uniform vec2 px; uniform float k; void main(){ float d=dep(u); if(d>=1.){ gl_FragColor=vec4(1.,999.,0.,1.); return; } vec3 p=at(u,d); float z=-p.z; if(z>95.){ gl_FragColor=vec4(1.,z,0.,1.); return; }
+    vec2 e=px*2.; vec3 r=at(u+vec2(e.x,0.),dep(u+vec2(e.x,0.)))-p, l=p-at(u-vec2(e.x,0.),dep(u-vec2(e.x,0.))), t=at(u+vec2(0.,e.y),dep(u+vec2(0.,e.y)))-p, b=p-at(u-vec2(0.,e.y),dep(u-vec2(0.,e.y))); vec3 n=normalize(cross(abs(r.z)<abs(l.z)?r:l,abs(t.z)<abs(b.z)?t:b));
+    float R=clamp(z*.075,.45,3.2), s=R*k/z, a=6.2832*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))), sum=0.;
+    for(int i=0;i<11;i++){ float f=(float(i)+.5)/11.; vec2 o=vec2(cos(a),sin(a))*f*s; o.x*=px.x/px.y; a+=2.39996; vec2 q=u+o; vec3 v=at(q,dep(q))-p; float vv=dot(v,v); sum+=max(0.,dot(v,n)-.012*z-.01)/(vv+.02*R)*smoothstep(R*R*1.6,R*R*.2,vv); }
+    gl_FragColor=vec4(mix(clamp(1.-sum*R*.17,.0,1.),1.,smoothstep(50.,95.,z)),z,0.,1.); }`);
+  const blurM = pass({ tA: U(null), dir: U(new THREE.Vector2()) }, 'uniform sampler2D tA; uniform vec2 dir; varying vec2 u; void main(){ vec2 c=texture2D(tA,u).rg; float s=c.r, w=1.; for(int i=-3;i<=3;i++){ if(i==0) continue; vec2 q=texture2D(tA,u+dir*float(i)).rg; float k=exp(-float(i*i)*.12)*max(0.,1.-abs(q.g-c.g)/(.05*c.g+.05)); s+=q.r*k; w+=k; } gl_FragColor=vec4(s/w,c.g,0.,1.); }');
+  const downM = pass({ tA: U(null), e: U(new THREE.Vector2()), first: U(0) }, 'uniform sampler2D tA; uniform vec2 e; uniform float first; varying vec2 u; vec3 s(vec2 o){ vec3 c=min(texture2D(tA,u+o*e).rgb,vec3(24.)); if(first>.5){ float l=max(c.r,max(c.g,c.b)); c*=smoothstep(1.05,2.6,l)/(1.+l*.12); } return c; } void main(){ gl_FragColor=vec4(s(vec2(0.))*.25+(s(vec2(-1.,-1.))+s(vec2(1.,-1.))+s(vec2(-1.,1.))+s(vec2(1.,1.)))*.1875,1.); }');
+  const upM = pass({ tA: U(null), tB: U(null), e: U(new THREE.Vector2()) }, 'uniform sampler2D tA,tB; uniform vec2 e; varying vec2 u; void main(){ vec3 c=vec3(0.); for(int x=-1;x<2;x++)for(int y=-1;y<2;y++) c+=texture2D(tA,u+vec2(x,y)*e).rgb*(x==0?2.:1.)*(y==0?2.:1.)/16.; gl_FragColor=vec4(texture2D(tB,u).rgb+c*.85,1.); }');
+  const endM = pass({ tC: U(main.texture), tA: U(null), tB: U(null), px, on: U(new THREE.Vector2(1, 1)) }, `uniform sampler2D tC,tA,tB; uniform vec2 px,on; varying vec2 u; vec3 sq(vec3 c){ return c/(1.+max(c.r,max(c.g,c.b))); }
+    void main(){ vec3 c=texture2D(tC,u).rgb, m=sq(c), a=sq(texture2D(tC,u+vec2(px.x,0.)).rgb), b=sq(texture2D(tC,u-vec2(px.x,0.)).rgb), d=sq(texture2D(tC,u+vec2(0.,px.y)).rgb), e=sq(texture2D(tC,u-vec2(0.,px.y)).rgb);
+      vec3 lo=min(m,min(min(a,b),min(d,e))), hi=max(m,max(max(a,b),max(d,e))); m=clamp(m+(m*4.-a-b-d-e)*.16,lo*.92,min(hi*1.06,vec3(.995))); c=m/(1.-max(m.r,max(m.g,m.b)));
+      if(on.x>.5){ float o=texture2D(tA,u).r; c*=mix(vec3(1.),mix(vec3(.30,.20,.17),vec3(1.),o),.92); } if(on.y>.5) c+=texture2D(tB,u).rgb*.11;
+      gl_FragColor=vec4(c,1.);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+      vec3 g=gl_FragColor.rgb; g=mix(g,g*g*(3.-2.*g),.16); float l=dot(g,vec3(.3,.59,.11)); g=l+(g-l)*1.09; vec2 v=u-.5; g*=1.-dot(v,v)*.26; g+=(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)/255.; gl_FragColor=vec4(g,1.); }`, { toneMapped: true });
+  const S = new THREE.Vector2();
+  return {
+    /** 2: everything, 1: without the contact shading, 0: only colour. */
+    level: phone ? 1 : 2, get target() { return main; },
+    size() { gl.getDrawingBufferSize(S); const w = Math.max(4, S.x), h = Math.max(4, S.y); if (main.width === w && main.height === h) return; main.setSize(w, h); for (const t of ao) t.setSize(w >> 1, h >> 1); glow.forEach((t, i) => t.setSize(Math.max(2, w >> i + 1), Math.max(2, h >> i + 1))); back.forEach((t, i) => t.setSize(Math.max(2, w >> i + 1), Math.max(2, h >> i + 1))); px.value.set(1 / w, 1 / h); },
+    warm(s, c) { this.size(); gl.setRenderTarget(main); gl.compile(s, c); gl.setRenderTarget(null); },
+    render(s, c) {
+      this.size(); gl.setRenderTarget(main); gl.render(s, c); const L = this.level;
+      if (L > 1) { iP.value.copy(c.projectionMatrixInverse); aoM.uniforms.k.value = .5 * c.projectionMatrix.elements[5]; run(aoM, ao[0]); const b = blurM.uniforms; b.tA.value = ao[0].texture; b.dir.value.set(px.value.x * 2, 0); run(blurM, ao[1]); b.tA.value = ao[1].texture; b.dir.value.set(0, px.value.y * 2); run(blurM, ao[0]); }
+      if (L > 0) { let from = main; const d = downM.uniforms; glow.forEach((t, i) => { d.tA.value = from.texture; d.e.value.set(1 / from.width, 1 / from.height); d.first.value = i ? 0 : 1; run(downM, t); from = t; }); const q = upM.uniforms; for (let i = 2; i >= 0; i--) { q.tA.value = from.texture; q.tB.value = glow[i].texture; q.e.value.set(1 / from.width, 1 / from.height); run(upM, back[i]); from = back[i]; } }
+      const e = endM.uniforms; e.tA.value = ao[0].texture; e.tB.value = back[0].texture; e.on.value.set(L > 1 ? 1 : 0, L > 0 ? 1 : 0); run(endM, null);
+    },
+  };
+}
+
+// ---------- fine detail on plain surfaces ----------
+let maps; /** Four kinds of repeating noise in one small picture: soft hills, grains, light specks, dark specks; and how steep the hills are. */
+export function noise() {
+  if (maps) return maps; const N = 256, d = new Uint8Array(N * N * 4); let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647, hills = new Float32Array(N * N);
+  for (const [cells, k] of [[8, .5], [16, .28], [32, .15], [64, .07]]) {
+    const v = Float32Array.from({ length: cells * cells }, rnd), at = (x, y) => v[(y % cells) * cells + x % cells];
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const u = x * cells / N, w = y * cells / N, i = u | 0, j = w | 0; let a = u - i, b = w - j; a = a * a * (3 - 2 * a); b = b * b * (3 - 2 * b); hills[y * N + x] += k * ((at(i, j) * (1 - a) + at(i + 1, j) * a) * (1 - b) + (at(i, j + 1) * (1 - a) + at(i + 1, j + 1) * a) * b); }
+  }
+  for (let i = 0; i < N * N; i++) { d[i * 4] = hills[i] * 255; d[i * 4 + 1] = rnd() * 255; d[i * 4 + 2] = rnd() > .982 ? 255 : 0; d[i * 4 + 3] = rnd() > .985 ? 255 : 0; }
+  const slope = new Uint8Array(N * N * 4), H = (x, y) => hills[(y & 255) * N + (x & 255)]; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = (y * N + x) * 4; slope[i] = 127.5 + (H(x + 1, y) - H(x - 1, y)) * 640; slope[i + 1] = 127.5 + (H(x, y + 1) - H(x, y - 1)) * 640; slope[i + 3] = 255; }
+  return maps = [d, slope].map(a => { const t = new THREE.DataTexture(a, N, N, THREE.RGBAFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t; });
+}
+/** Walls get stains and plaster, brown things get the fibres of wood, stones get rough. `still`: it stands on the ground, so its foot is dusty. */
+export function grain(s, still) {
+  [s.uniforms.tN, s.uniforms.tG] = noise().map(value => ({ value }));
+  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vG, vGn;').replace('#include <begin_vertex>', `#include <begin_vertex>
+    { vec4 g4=vec4(transformed,1.); vec3 gn=normal;
+    #ifdef USE_INSTANCING
+      g4=instanceMatrix*g4; gn=mat3(instanceMatrix)*gn;
+    #endif
+    vG=g4.xyz; vGn=gn; }`);
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+    varying vec3 vG, vGn; uniform sampler2D tN, tG; vec3 gBump;`).replace('#include <color_fragment>', `#include <color_fragment>
+    { gBump=vec3(0.); float gd=length(vViewPosition), gk=1.-smoothstep(45.,110.,gd); if(gk>0.){ vec3 an=abs(normalize(vGn)); an*=an; an*=an; an/=an.x+an.y+an.z; vec3 c=diffuseColor.rgb; float gl=dot(c,vec3(.3,.6,.1)), q=c.g/(c.r+.001);
+      float wd=smoothstep(.26,.38,q)*(1.-smoothstep(.72,.88,q))*smoothstep(.4,.6,1.-c.b/(c.r+.001))*(1.-smoothstep(.2,.34,gl));
+      vec2 a=vG.zy, b=vG.xz, e=vG.xy, st=mix(vec2(1.),vec2(2.1,.17),wd), k=st*.23; vec4 m=texture2D(tN,a*k)*an.x+texture2D(tN,b*k)*an.y+texture2D(tN,e*k+.4)*an.z; float big=(texture2D(tN,(a+vG.x)*.021).r*(an.x+an.z)+texture2D(tN,b*.021).r*an.y);
+      #ifdef USE_MAP
+        float f=.55;
+      #else
+        float f=1.;
+      #endif
+      c*=1.+gk*f*((m.r-.5)*mix(.62,1.5,wd)+(big-.5)*.55+(m.g-.5)*.16*(1.-smoothstep(8.,40.,gd)));
+      ${still ? 'c=mix(c,mix(c,vec3(.36,.22,.12),.45)*.72,gk*(1.-an.y)*.62*(1.-smoothstep(-.1,1.7,vG.y+(m.r-.5)*2.4)));' : ''}
+      diffuseColor.rgb=max(c,0.); if(gd<60.){ vec2 k2=k*1.7; vec2 x=texture2D(tG,a*k2).rg-.5, y=texture2D(tG,b*k2).rg-.5, z=texture2D(tG,e*k2+.4).rg-.5; gBump=(vec3(0.,x.y,x.x)*an.x+vec3(y.x,0.,y.y)*an.y+vec3(z.x,z.y,0.)*an.z)*f*mix(.75,1.1,wd)*(1.-smoothstep(25.,60.,gd)); } } }`)
+    .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal=normalize(normal-(viewMatrix*vec4(gBump,0.)).xyz);');
+}
+/** Leaves let the sun through: they shine when it stands behind them. */
+export function glowLeaf(s) {
+  s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+    #if NUM_DIR_LIGHTS > 0
+    { vec3 sl=directionalLights[0].direction; float t=max(dot(-normal,sl),0.)*.34+pow(max(dot(-geometryViewDir,sl),0.),5.)*.75; reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.25,1.2,.45)*directionalLights[0].color*RECIPROCAL_PI*t; }
+    #endif`);
+}

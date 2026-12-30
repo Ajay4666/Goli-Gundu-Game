@@ -1,0 +1,35 @@
+// What each character fights with. a = quick power (left click or F), b = strong power (right click or R).
+// The third power, on Q, is described in data.js. Damage is per hit; every fighter has 100 health.
+//  bolt  flies: n shots, fan, v speed, g gravity, r size, home, back, pierce, bounce, boom radius
+//  wave  runs along the ground: w half width      beam / zap  hits at once along a line
+//  cone  everyone in front      slam  everyone around      rain  falls where you aim after a delay
+//  dash  strike through         leap  jump and land hard
+// Effects: kb push (negative pulls), up lift, slow, root, blind, mark, leech, back2 bonus from behind
+export const ATT = {
+  zephrin: { a: { name: 'Wind blades', k: 'bolt', n: 2, fan: .05, v: 46, r: .3, dmg: 8, rate: 2.6, cost: 9, range: 38, shape: 'blade', pose: 'throw' }, b: { name: 'Cyclone', k: 'bolt', hug: 1, v: 13, r: 1.5, pierce: 1, dmg: 20, up: 9, cd: 8, range: 34, shape: 'tornado', pose: 'push' } },
+  velisk: { a: { name: 'Glass needles', k: 'bolt', v: 85, r: .12, dmg: 14, rate: 2.2, cost: 10, range: 75, shape: 'shard', pose: 'throw' }, b: { name: 'Light lance', k: 'zap', range: 85, r: .2, dmg: 32, cd: 8, look: 'beam', pose: 'beam' } },
+  korrodon: { a: { name: 'Scrap throw', k: 'bolt', v: 30, g: 16, r: .4, dmg: 26, rate: 1.15, cost: 16, range: 34, kb: 5, shape: 'rock', pose: 'throw' }, b: { name: 'Magnet pull', k: 'cone', range: 17, ang: .5, dmg: 12, kb: -17, cd: 8, pose: 'push' } },
+  nulla: { a: { name: 'Little moons', k: 'bolt', v: 23, r: .32, home: 1.5, dmg: 16, rate: 1.7, cost: 12, range: 42, shape: 'orb', pose: 'push' }, b: { name: 'Gravity well', k: 'rain', range: 40, r: 5, delay: 1.3, pull: 9, dmg: 24, cd: 9, pose: 'raise' } },
+  brinewick: { a: { name: 'Water jet', k: 'beam', range: 24, r: .3, dmg: 4.2, rate: 7, cost: 3.6, kb: 1.4, pose: 'beam' }, b: { name: 'Tidal wave', k: 'wave', w: 3.6, v: 15, dmg: 20, kb: 13, cd: 8, range: 26, look: 'water', pose: 'push' } },
+  mossagar: { a: { name: 'Thorn volley', k: 'bolt', n: 5, fan: .026, v: 42, r: .18, dmg: 6, rate: 1.35, cost: 14, range: 30, shape: 'dart', pose: 'push' }, b: { name: 'Root line', k: 'wave', w: 1.1, v: 19, dmg: 16, root: 1, cd: 9, range: 30, look: 'root', pose: 'slam' } },
+  echorra: { a: { name: 'Echo rings', k: 'bolt', v: 34, r: .4, bounce: 2, dmg: 14, rate: 2, cost: 11, range: 50, shape: 'ring', pose: 'push' }, b: { name: 'Shatter', k: 'cone', range: 11, ang: .6, dmg: 28, kb: 7, cd: 7, look: 'shards', pose: 'slam' } },
+  fumarok: { a: { name: 'Flame breath', k: 'cone', range: 9.5, ang: .32, dmg: 5.2, rate: 7, cost: 3.8, look: 'flame', pose: 'beam' }, b: { name: 'Fireball', k: 'bolt', v: 27, g: 9, r: .5, boom: 4, dmg: 30, cd: 7, range: 45, shape: 'orb', pose: 'throw' } },
+  thrumm: { a: { name: 'Drum beat', k: 'wave', w: 1.3, v: 30, dmg: 16, rate: 1.8, cost: 12, range: 22, look: 'sound', pose: 'punch' }, b: { name: 'Bass drop', k: 'rain', range: 34, r: 4.2, delay: .8, dmg: 26, up: 8, cd: 8, pose: 'slam' } },
+  dunemaw: { a: { name: 'Stone fists', k: 'cone', range: 3.8, ang: .75, dmg: 21, rate: 2.1, cost: 9, kb: 4, look: 'punch', pose: 'punch' }, b: { name: 'Boulder', k: 'bolt', hug: 1, v: 19, r: 1.1, dmg: 32, kb: 12, cd: 8, range: 40, shape: 'rock', pose: 'throw' } },
+  hero: { a: { name: 'Core bolt', k: 'bolt', v: 55, r: .24, dmg: 13, rate: 2.5, cost: 10, range: 55, shape: 'orb', pose: 'punch' }, b: { name: 'Chain spark', k: 'zap', range: 32, r: .6, dmg: 24, chain: 3, cd: 7, look: 'bolt', pose: 'push' } },
+  folk0: { a: { name: 'Wind disc', k: 'bolt', v: 32, r: .42, back: 1, pierce: 1, dmg: 14, rate: 1.4, cost: 13, range: 26, shape: 'ring', pose: 'throw' }, b: { name: 'Big gust', k: 'cone', range: 13, ang: .5, dmg: 10, kb: 19, up: 5, cd: 7, look: 'air', pose: 'push' } },
+  folk1: { a: { name: 'Seeker darts', k: 'bolt', v: 36, r: .18, home: 2.6, dmg: 9, rate: 2.8, cost: 9, range: 50, shape: 'dart', pose: 'throw' }, b: { name: 'Hunter mark', k: 'bolt', v: 70, r: .28, dmg: 22, mark: 7, slow: 1, cd: 8, range: 80, shape: 'star', pose: 'beam' } },
+  folk2: { a: { name: 'Parcel pop', k: 'bolt', v: 24, g: 14, r: .28, boom: 2.6, dmg: 22, rate: 1.3, cost: 15, range: 32, shape: 'box', pose: 'throw' }, b: { name: 'Sky delivery', k: 'rain', n: 5, range: 45, r: 2.6, delay: .9, dmg: 17, cd: 10, pose: 'raise' } },
+  folk3: { a: { name: 'Frost bite', k: 'bolt', v: 44, r: .22, dmg: 11, slow: .8, rate: 2.3, cost: 11, range: 42, shape: 'shard', pose: 'punch' }, b: { name: 'Ice ring', k: 'slam', r: 7.5, dmg: 20, slow: 2.2, cd: 9, range: 7, pose: 'slam' } },
+  folk4: { a: { name: 'Soup splash', k: 'bolt', n: 3, fan: .035, v: 26, g: 12, r: .3, dmg: 8, rate: 1.5, cost: 12, range: 24, shape: 'orb', pose: 'throw' }, b: { name: 'Frying pan', k: 'cone', range: 4.2, ang: .8, dmg: 34, kb: 14, cd: 6, look: 'punch', pose: 'throw' } },
+  folk5: { a: { name: 'Brick shot', k: 'bolt', v: 40, g: 4, r: .32, dmg: 19, rate: 1.6, cost: 13, range: 40, kb: 3, shape: 'box', pose: 'push' }, b: { name: 'Stone spikes', k: 'wave', w: 1.5, v: 22, dmg: 24, up: 10, cd: 8, range: 24, look: 'spike', pose: 'slam' } },
+  folk6: { a: { name: 'Quick kicks', k: 'cone', range: 3.4, ang: .7, dmg: 13, rate: 3.6, cost: 6, look: 'punch', pose: 'kick' }, b: { name: 'Strike through', k: 'dash', v: 27, time: .34, r: 1.7, dmg: 28, cd: 6, range: 9, pose: 'punch' } },
+  folk7: { a: { name: 'Spring balls', k: 'bolt', v: 30, g: 11, r: .3, bounce: 4, dmg: 17, rate: 1.8, cost: 12, range: 42, shape: 'orb', pose: 'throw' }, b: { name: 'Meteor jump', k: 'leap', v: 11, up: 13, r: 5, dmg: 30, kb: 8, cd: 8, range: 15, pose: 'slam' } },
+  folk8: { a: { name: 'Thread whip', k: 'zap', range: 13, r: .7, dmg: 17, rate: 2, cost: 10, look: 'thread', pose: 'throw' }, b: { name: 'Yank', k: 'bolt', v: 48, r: .4, dmg: 14, kb: -24, cd: 7, range: 32, shape: 'ring', pose: 'beam' } },
+  folk9: { a: { name: 'Sun ray', k: 'beam', range: 42, r: .12, dmg: 3.3, rate: 8, cost: 3.6, pose: 'beam' }, b: { name: 'Flare star', k: 'bolt', v: 30, r: .4, boom: 4.5, dmg: 22, blind: .7, cd: 9, range: 45, shape: 'star', pose: 'throw' } },
+  folk10: { a: { name: 'Shadow knives', k: 'bolt', v: 60, r: .14, dmg: 10, back2: 1.6, rate: 2.7, cost: 9, range: 40, shape: 'blade', pose: 'throw' }, b: { name: 'Night fan', k: 'bolt', n: 7, fan: .045, v: 50, r: .18, dmg: 9, cd: 7, range: 24, shape: 'blade', pose: 'push' } },
+  folk11: { a: { name: 'Life bolt', k: 'bolt', v: 42, r: .3, dmg: 12, leech: .35, rate: 2.1, cost: 12, range: 40, shape: 'orb', pose: 'punch' }, b: { name: 'Mending ring', k: 'slam', r: 8, dmg: 16, mend: 18, cd: 11, range: 8, pose: 'raise' } },
+  folk12: { a: { name: 'Static bolt', k: 'zap', range: 30, r: .35, dmg: 15, rate: 1.8, cost: 12, look: 'bolt', pose: 'punch' }, b: { name: 'Thunder strike', k: 'rain', range: 60, r: 3.2, delay: 1, dmg: 34, cd: 9, look: 'thunder', pose: 'raise' } },
+};
+for (const id in ATT) { ATT[id].a.key = id + ':a'; ATT[id].b.key = id + ':b'; }
+export const attName = key => { const [id, k] = String(key).split(':'); return ATT[id]?.[k]?.name; };

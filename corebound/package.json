@@ -1,0 +1,4 @@
+{
+  "name": "corebound", "version": "1.0.0", "private": true, "type": "module",
+  "scripts": { "build": "../node_modules/.bin/esbuild src/main.js --bundle --minify --format=iife --outfile=game.js --loader:.woff2=dataurl --loader:.woff=dataurl" }
+}

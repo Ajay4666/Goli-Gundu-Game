@@ -1,0 +1,100 @@
+# Goli Gundu (கோலி குண்டு)
+
+A 3D game of village marbles for the browser. Play against the computer, or pass one screen between 2 to 4 friends. Choose from 32 characters, 24 marbles and five places: the village, the beach, the tea stall, the school and a clearing in the Amazon forest. Play alone against everybody, or in two teams: 2 v 2, 3 v 3, 4 v 4 or 5 v 5.
+
+## Play
+
+Double-click `index.html`. No internet or server is needed. Chrome, Edge and Firefox work.
+
+### With friends online
+
+1. Run `npm install` once, then `npm start`. The terminal shows two addresses.
+2. Open the game, choose **Friends online**, then **Create a room**.
+3. Send friends the link or the 5-letter code. They open the address, type the code and press **Join**. 2 to 10 can play.
+4. Everyone gets a character and can change it, then picks a marble. Picking the marble makes them ready. Nobody can take a character or marble that another player has.
+5. The host picks the place, the game and the teams, and presses **Start**.
+
+**Random match** needs no code: it puts you in any open room that is waiting for players, or opens one. A room made with **Create a room** stays private until the host turns on **Anyone, by random match**.
+
+**Teams.** With *Choose your team* everybody taps **Join** on Red or Blue, and the host can move the others. With *Random teams* everybody is mixed when the match starts. The computer plays the empty places, and at least 2 real players are needed. The points of a team count together. Hitting a marble of your own team counts for nothing and does no damage. A team loses when all its marbles are broken.
+
+Friends on the same Wi-Fi use the "On your network" address. A firewall may need to allow the port: `sudo ufw allow 8000/tcp`. Friends elsewhere need a tunnel or a hosted server. Keep the terminal open while you play. A player who is away, or takes over 20 seconds, gets a shot from the computer.
+
+| Game | How to win |
+| --- | --- |
+| One hole | Everybody throws from 30 m. The order is drawn by lot (red and blue by turns in team play), and the next throws when the marble has stopped. Then the nearest plays first. Each shot has a 20 second clock. A bar shows the life of every marble, above the marble and in the list. Get in the hole, hit a marble from it, get back in: 10 points, then again. Miss a step and the turn passes. Two in the hole on the opening throw: they throw again. Two in the hole during play: the shooter must knock the other out, or the other player answers. Hits take life by impact speed and by how central they are, at most 20 of 100; at zero a marble shatters and its player is out. First to the target (30, 50 or 100), or the last marble left, wins. The ground is 36 m wide and 48 m long before the loose sand begins, and every marble stays exactly where it stopped. |
+| Ring | Knock marbles out of the circle. You keep each one and shoot again. Most marbles wins. |
+| Three pits | Get into pits 1, 2, 3, then 2 and 1 again. A pit, or hitting a rival, gives another shot. First to finish wins. |
+
+| Control | Action |
+| --- | --- |
+| Left and right buttons, arrow keys | Aim. Hold to turn faster, all the way round. |
+| Up and down buttons, arrow keys or mouse wheel | Height: roll along the sand or shoot through the air |
+| Pull the pink knob down, then let go | Power, then flick. Push back up to cancel. |
+| Grab anywhere on the screen, pull back in any direction, let go | Aim and power together, like a catapult: the marble flies the opposite way, all 360 degrees. Go back to the start to cancel. |
+| Hold Space, then let go | Power and flick by keyboard |
+| **How to play** | Pictures of the controls. They also open before your first match. |
+| Esc | Pause and rules |
+
+When a marble breaks, its player can ask for a fight with whoever went for that marble the most, who is not always the one who broke it. The game keeps count of each player: life taken from the marble, plus 5 for every shot that hit it and 3 for every shot aimed at it, even a miss. The other players vote, and it happens if more vote for than against. It changes nothing in the match. The fight lasts 60 seconds, in the evening light at a place of the map you play on (for example by the fishing boats, or by the school stage), with the other players watching. Whoever has lost more life when the time is up, or runs out first, loses and falls in one of nine ways, picked at random. Knock-downs during the fight depend on the blow.
+
+| Control | Left player (or the only one) | Right player |
+|---|---|---|
+| Walk (hold) | A, D | Left, Right |
+| Block (hold) | S | Down |
+| Duck; while walking, a roll | W | Up |
+| Punch, hook, uppercut, kick | F, G, R, T | K, L, I, O |
+| Super kick, when the gold bar is full | E | P |
+
+Three more moves use the same buttons. Kick while you run in from a distance: a flying knee. Hook against somebody who has been blocking for a while: a throw. Start your block just before a strong blow lands: a parry, and the attacker stands open for a moment.
+
+On a phone the same controls are buttons. The blue bar is strength: every move uses some and it comes back. The gold bar fills with every hit given or taken. Hits in quick succession do a little more each time.
+
+The white line shows only the start of the path, and never reach another marble.
+
+## Change the game
+
+Run `npm install` once, then `npm run build` after each change.
+
+| File | Contents |
+| --- | --- |
+| `src/physics.js` | Ring size, pits, friction, power |
+| `src/rules.js` | Turns, scoring, winning |
+| `server.mjs`, `src/net.js` | Online rooms and matches |
+| `src/duel.js` | The fight: strength and speed of the moves, length, how a blow throws a body |
+| `src/brawler.js` | How bodies move, react and fall in a fight |
+| `src/fx.js` | Trails and flashes of the blows |
+| `src/stage.js` | The evening arena: torches, flags, sparks |
+| `src/shatter.js` | A marble breaking into pieces of glass |
+| `src/ai.js` | How well the computer plays (`SKILL`) |
+| `src/marble.js` | Marble designs (`LOOKS`) |
+| `src/people.js` | The 32 characters: names, clothes, hair. `src/portraits.webp` holds their pictures in the same order. |
+| `src/kids.js`, `src/hand.js`, `src/world.js` | Bodies and movement, hands, sky and village |
+| `src/face.js` | Faces: the moods (`MOODS`), and which of them come by themselves as a marble gets damaged (`IDLE`) |
+| `src/weather.js`, `src/wind.js` | How wind, flying sand, rain and water look. Which weather comes, and how often, is in `SKIES`, `WINDY` and `RAINY` in `src/rules.js`. |
+| `src/beach.js`, `src/school.js`, `src/tea.js`, `src/amazon.js`, `src/props.js` | The beach, the school, the tea stall, the Amazon forest, and things they share. Where marbles bounce and where fights happen is in `MAPS` in `src/physics.js`. |
+| `src/main.js`, `src/style.css` | Controls, camera, menus |
+
+## Leaving and coming back
+
+A player who leaves an online match, or closes the browser, keeps the place for as long as the match goes on. The computer shoots for them. To come back: press "Go back in" on the home screen, or type the room code with the same name as before (this also works from another phone). If everybody is away for two minutes the room closes.
+
+## Weather, stones and damage
+
+Most of the time the sun shines and the air is almost still. A match has one strong wind or none (`WINDY`), and one rain or none (`RAINY`, both in `src/rules.js`). Clouds come before the rain. It fills the hole up to 25% (light rain), 50% (rain) or 75% (storm); water slows marbles in the hole, and wet sand lets them roll a little further. The weather is part of the match, so everybody in a room has the same. To see rain at once in a match against the computer, open the address with `#rain` at the end.
+
+The small stones on the court fly away when a marble hits them, and a big one slows or turns the marble. A hit takes at most 10 life (`WORST` in `src/rules.js`): full power, right in the middle. Every turn starts with the aim at the target, but only 85 to 100% right: up to 9 degrees to one side (`astray` in `src/main.js`).
+
+## Sound
+
+`src/audio.js` makes every sound. Each place has its own air: palms, koel and a temple bell in the village; waves and gulls on the beach; leaves, children and the school bell at school; glasses, a bus horn and crows at the tea stall; macaws, frogs, far howler monkeys and falling water in the forest. Marbles, sand, stones, wood and clapping are worked out as short knocks and grains (`make()`), not as notes. `AIR` sets how strong the wind and the sea are.
+
+## Winning a fight
+
+There is a fight only when at least three marbles were in play when one broke (`FIGHTERS` in `src/rules.js`). If the owner of the broken marble wins, it comes together again in the same place with 20 life (`BACK`) and shoots at once; then the interrupted player goes on. If the other one wins, that marble gets 10 more life (`BONUS`). A draw changes nothing.
+
+Twice in each fight, at a random moment and never in the last 10 seconds, both fighters get something to use: marbles, stones, slippers, a coconut or a stick (`ARMS` in `src/duel.js`). Button "Throw" or "Swing", keys Q and U. Each character has one of four special blows for the Super button.
+
+## Going out by mistake
+
+The room code is on the game screen (tap it to copy) and in the match menu. Whoever goes out opens the game again: it asks "Go back to your match?" while that match is still going on. On another phone, type the code with the same name.

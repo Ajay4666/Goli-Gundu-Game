@@ -1,0 +1,19 @@
+import * as THREE from 'three';
+const MAX = 2600, V = THREE.Vector3; let geo, head = 0, P, scene; const vel = [], D = {}; const rings = [], bolts = [];
+export function initFx(sc) {
+  scene = sc; geo = new THREE.BufferGeometry(); for (const [n, k] of [['position', 3], ['color', 3], ['dat', 2]]) { D[n] = new Float32Array(MAX * k); geo.setAttribute(n, new THREE.BufferAttribute(D[n], k)); } P = Array.from({ length: MAX }, () => ({ t: 0, l: 1, s: 0, g: 0, d: 0 })); for (let i = 0; i < MAX; i++) vel.push(new V());
+  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { h: { value: innerHeight } }, vertexShader: 'attribute vec3 color; attribute vec2 dat; uniform float h; varying vec3 c; varying float a; void main(){c=color;a=dat.y; vec4 p=modelViewMatrix*vec4(position,1.); gl_PointSize=dat.x*h/max(.4,-p.z); gl_Position=projectionMatrix*p;}', fragmentShader: 'varying vec3 c; varying float a; void main(){float d=length(gl_PointCoord-.5)*2.; float k=smoothstep(1.,0.,d); gl_FragColor=vec4(c*k*a*1.8,k*a);}' });
+  const o = new THREE.Points(geo, m); o.frustumCulled = false; o.renderOrder = 4; scene.add(o); fxMat = m;
+}
+export let fxMat; const col = new THREE.Color();
+export function spark(x, y, z, c, { v = 0, dir, s = .22, l = .6, g = 0, drag = 1.5, up = 0 } = {}) { const i = head = (head + 1) % MAX, p = P[i]; p.t = p.l = l * (.7 + Math.random() * .6); p.s = s * (.6 + Math.random() * .8); p.g = g; p.d = drag; D.position.set([x, y, z], i * 3); col.set(c).toArray(D.color, i * 3); vel[i].set(Math.random() - .5, Math.random() - .5, Math.random() - .5).normalize().multiplyScalar(v * (.3 + Math.random() * .7)); vel[i].y += up; if (dir) vel[i].add(dir); }
+export function burst(p, c, n = 16, o = {}) { for (let i = 0; i < n; i++) spark(p.x, p.y, p.z, c, { v: 7, g: 6, ...o }); }
+export function ring(p, c, r = 8, l = .5, o = {}) { const m = new THREE.Mesh(new THREE.RingGeometry(.86, 1, 56).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(1.6), transparent: true, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending })); m.position.copy(p); m.position.y += .3; scene.add(m); const q = { m, r, l, t: 0, ...o }; rings.push(q); return q; }
+export function bolt(a, b, c, w = .05) { const pts = [], n = 9; for (let i = 0; i <= n; i++) { const p = a.clone().lerp(b, i / n); if (i && i < n) p.add(new V(Math.random() - .5, Math.random() - .5, Math.random() - .5).multiplyScalar(a.distanceTo(b) * .13)); pts.push(p); } const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, false, 'catmullrom', .1), 26, w, 5), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(3), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); scene.add(m); bolts.push({ m, t: .16 }); }
+export function tickFx(dt) {
+  for (let i = 0; i < MAX; i++) { const p = P[i]; if (p.t <= 0) { D.dat[i * 2 + 1] = 0; continue; } p.t -= dt; const v = vel[i], k = Math.exp(-p.d * dt); v.multiplyScalar(k); v.y -= p.g * dt; D.position[i * 3] += v.x * dt; D.position[i * 3 + 1] += v.y * dt; D.position[i * 3 + 2] += v.z * dt; const u = Math.max(0, p.t / p.l); D.dat[i * 2] = p.s * (.4 + u * .6); D.dat[i * 2 + 1] = Math.min(1, u * 1.6); }
+  for (const k in D) geo.attributes[k].needsUpdate = true;
+  const drop = (l, i) => { l[i].m.geometry.dispose(); l[i].m.material.dispose(); scene.remove(l[i].m); l.splice(i, 1); };
+  for (let i = rings.length - 1; i >= 0; i--) { const r = rings[i]; r.t += dt; const u = r.t / r.l, R = r.lin ? r.r * u : r.r * (1 - (1 - u) ** 3); r.m.scale.setScalar(Math.max(.01, R)); r.m.material.opacity = 1 - u; r.on?.(R); if (u >= 1) drop(rings, i); }
+  for (let i = bolts.length - 1; i >= 0; i--) { bolts[i].t -= dt; bolts[i].m.material.opacity = bolts[i].t / .16; if (bolts[i].t <= 0) drop(bolts, i); }
+}
