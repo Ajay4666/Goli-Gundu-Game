@@ -2,6 +2,8 @@
 import { R, RING, LINE, PITS, PIT_R, inPit, ball, HOLE, FAR, scatter } from './physics.js';
 export const COURSE = [0, 1, 2, 1, 0]; // out to the far pit and back
 const POINTS = 10;
+/** The points to win that can be chosen: from, to, in steps of. */
+export const GOAL = [10, 500, 10], goalOf = v => { const [a, b, s] = GOAL; return Math.min(b, Math.max(a, Math.round((+v || 30) / s) * s)); };
 /** Seconds to aim each shot. */
 export const SHOT = 20;
 export const MARBLES = 24, CHARACTERS = 32; // how many designs there are to choose from
@@ -77,12 +79,12 @@ function ready(G) {
   G.stage = 'hit'; G.duel = inside(G).filter(i => foe(G, i, G.turn)); // others in here too: they must be knocked out first
   b.rest = false;
 }
-/** The most life one hit can take: a full-power hit, right in the middle. */
-export const WORST = 10;
-/** Damage from a hit out of the hole: it grows with the speed of the impact, and a hit on the side takes less than one in the centre. */
+/** The most life one hit can take: a perfect one, right in the middle at FULL speed. */
+export const WORST = 20, FULL = 24;
+/** Damage from a hit out of the hole: it grows with the speed of the impact, so a shot from far away takes less, and a hit on the side takes less than one in the centre. The first touch of a shot always takes at least 1. */
 export function damage(G, a, b, speed, centre = 1) {
   if (G.kind !== 'hole' || G.stage !== 'hit' || (a.p !== G.turn && b.p !== G.turn)) return null;
-  const o = a.p === G.turn ? b : a, p = G.players[o.p], d = Math.round(WORST * Math.min(1, speed / 21) ** 1.4 * (.4 + .6 * Math.min(1, centre / .97) ** 2)); if (!d || p.out || !foe(G, o.p, G.turn)) return null; // the own team takes no damage
+  const o = a.p === G.turn ? b : a, p = G.players[o.p], d = Math.max(G.met?.includes(o.p) ? 0 : 1, Math.round(WORST * Math.min(1, speed / FULL) ** 1.25 * (.45 + .55 * Math.min(1, centre / .97) ** 2))); if (!d || p.out || !foe(G, o.p, G.turn)) return null; // the own team takes no damage
   const f = file(G, o.p, G.turn); f.life += Math.min(d, p.life); if (!(G.met ||= []).includes(o.p)) { G.met.push(o.p); f.hits++; }
   p.life = Math.max(0, p.life - d); if (!p.life) { p.out = true; o.dead = true; p.grave = [o.x, o.z]; (G.fell ||= []).push(o.p); } return { who: o.p, d, centre, broken: p.out, ball: o };
 }

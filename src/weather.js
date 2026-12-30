@@ -5,11 +5,12 @@ import * as THREE from 'three';
 import { height } from './physics.js';
 import { clamp, damp, smooth, lerp } from './util.js';
 import { AIR, PARS } from './wind.js';
+import { SUN } from './marble.js';
 const rnd = (a, b) => a + Math.random() * (b - a), END = '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}';
 const HASH = 'float h1(float n){return fract(sin(n*12.9898)*43758.5453);} ';
 export function makeWeather(scene, world, sand, { phone = false, calm = false } = {}) {
-  const U = { ...AIR, eye: { value: new THREE.Vector3() }, at: { value: new THREE.Vector3() }, drop: { value: new THREE.Vector3() }, blown: { value: new THREE.Vector3() }, dim: { value: 1 }, dev: { value: 0 }, devAt: { value: new THREE.Vector3() }, fly: { value: 0 }, tint: sand.tints.uB };
-  const DECL = PARS + 'uniform vec3 eye, at, drop, blown, devAt, tint; uniform float dim, dev, fly; ';
+  const U = { ...AIR, eye: { value: new THREE.Vector3() }, at: { value: new THREE.Vector3() }, drop: { value: new THREE.Vector3() }, blown: { value: new THREE.Vector3() }, dim: { value: 1 }, dev: { value: 0 }, devAt: { value: new THREE.Vector3() }, fly: { value: 0 }, tint: sand.tints.uB, sun: { value: SUN } };
+  const DECL = PARS + 'uniform vec3 eye, at, drop, blown, devAt, tint, sun; uniform float dim, dev, fly; ';
   /** n small pictures, each placed by the shader from four random numbers (`s`). `p` is the corner, -1..1. */
   const many = (n, main, frag, o = {}, corners = [-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], idx = [0, 1, 2, 0, 2, 3]) => {
     const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(corners, 3)); g.setIndex(idx); g.setAttribute('s', new THREE.InstancedBufferAttribute(Float32Array.from({ length: n * 4 }, Math.random), 4)); g.instanceCount = n;
@@ -34,7 +35,7 @@ export function makeWeather(scene, world, sand, { phone = false, calm = false } 
     fragmentShader: DECL + 'varying vec3 w; uniform float fill; uniform vec4 hit; ' + HASH + `vec2 ring(vec2 q,float s){ vec2 c=floor(q*s), f=fract(q*s)-.5; float h=h1(c.x*7.1+c.y*3.3+s), T=uWt*1.3+h*9., t=fract(T), o=h1(floor(T)+h*77.); f-=(vec2(o,fract(o*17.))-.5)*.5; float d=length(f)+1e-4; return f/d*sin((d-t*.5)*46.)*smoothstep(.09,0.,abs(d-t*.42))*(1.-t); }
       void main(){ vec2 n=.018*vec2(sin(w.x*9.+uWt*1.7)+sin(w.z*13.-uWt*2.1),cos(w.z*8.+uWt*1.5)+sin(w.x*11.+uWt*1.9))*(.3+uWv*1.6); if(uRain>.02) n+=(ring(w.xz,2.6)+ring(w.xz+.37,3.7))*.32*min(1.,uRain*1.6);
         if(hit.z<3.){ vec2 v=w.xz-hit.xy; float d=length(v)+1e-4; n+=v/d*sin((d-hit.z*1.1)*30.)*exp(-hit.z*1.6)*hit.w*smoothstep(.5,.0,abs(d-hit.z*.9)-.1)*.5; }
-        vec3 N=normalize(vec3(n.x,1.,n.y)), V=normalize(eye-w); float F=.05+.95*pow(1.-max(dot(N,V),0.),4.); vec3 R=reflect(-V,N); float sp=pow(max(dot(R,normalize(vec3(-.78,.62,-.3))),0.),220.)*(1.-uCloud);
+        vec3 N=normalize(vec3(n.x,1.,n.y)), V=normalize(eye-w); float F=.05+.95*pow(1.-max(dot(N,V),0.),4.); vec3 R=reflect(-V,N); float sp=pow(max(dot(R,sun),0.),220.)*(1.-uCloud);
         F=.16+.84*F; vec3 mud=vec3(.20,.125,.065)*dim; gl_FragColor=vec4(mix(mud,uShine,F)*(1.+clamp((n.x+n.y)*1.5,-.35,.6))+vec3(1.,.93,.8)*sp*2.,(.50+.42*F)*smoothstep(0.,.06,fill)); ` + END });
   let pools = [], bottom = [];
   // drops thrown up by a marble that falls into the water

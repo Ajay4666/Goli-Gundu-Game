@@ -12,7 +12,7 @@
   <div id="spot" hidden></div><div id="pops"></div>
   <div id="pad" hidden>
     <div id="dpad" role="group" aria-label="Aim"><button data-k="ArrowUp" aria-label="Shoot higher"></button><button data-k="ArrowLeft" aria-label="Aim left"></button><span><b id="deg">0°</b>Height</span><button data-k="ArrowRight" aria-label="Aim right"></button><button data-k="ArrowDown" aria-label="Shoot lower"></button></div>
-    <div id="pull"><div id="track"><i></i><div id="knob"></div></div><p><b id="pct">Power</b><span id="say"></span></p></div>
+    <div id="pull"><button id="bCancel" type="button" hidden>✕ Cancel</button><div id="track"><i></i><div id="knob"></div></div><p><b id="pct">Power</b><span id="say"></span></p></div>
   </div>
   <ol id="steps" hidden><li>Into the hole</li><li>Hit a marble</li><li>Back for +10</li></ol>
   <p id="hint"></p>
@@ -34,7 +34,7 @@
       <div id="fMap" class="pics" role="radiogroup" aria-label="Place"><label><input type="radio" name="map" id="m-village" value="village"><span><i class="pic p-village"></i><b>Village</b></span></label><label><input type="radio" name="map" id="m-beach" value="beach"><span><i class="pic p-beach"></i><b>Beach</b></span></label><label><input type="radio" name="map" id="m-tea" value="tea"><span><i class="pic p-tea"></i><b>Tea stall</b></span></label><label><input type="radio" name="map" id="m-amazon" value="amazon"><span><i class="pic p-amazon"></i><b>Amazon</b></span></label><label><input type="radio" name="map" id="m-school" value="school"><span><i class="pic p-school"></i><b>School</b></span></label></div>
       <div id="fSize" class="row" role="radiogroup" aria-label="Teams"><h3>Teams</h3><div class="seg"><label><input type="radio" name="size" id="z-0" value="0"><span>No teams</span></label><label><input type="radio" name="size" id="z-2" value="2"><span>2 v 2</span></label><label><input type="radio" name="size" id="z-3" value="3"><span>3 v 3</span></label><label><input type="radio" name="size" id="z-4" value="4"><span>4 v 4</span></label><label><input type="radio" name="size" id="z-5" value="5"><span>5 v 5</span></label></div></div>
       <div id="fN" class="row" role="radiogroup" aria-label="Players"><h3>Players</h3><div class="seg"><label><input type="radio" name="n" id="n-2" value="2"><span>2</span></label><label><input type="radio" name="n" id="n-3" value="3"><span>3</span></label><label><input type="radio" name="n" id="n-4" value="4"><span>4</span></label></div></div>
-      <div id="fGoal" class="row" role="radiogroup" aria-label="Points to win"><h3>Points to win</h3><div class="seg"><label><input type="radio" name="goal" id="g-30" value="30"><span>30</span></label><label><input type="radio" name="goal" id="g-50" value="50"><span>50</span></label><label><input type="radio" name="goal" id="g-100" value="100"><span>100</span></label></div></div>
+      <div id="fGoal" class="row"><label for="goal">Points to win</label><div class="slide"><input type="range" name="goal" id="goal" min="10" max="500" step="10" value="30"><output for="goal">30</output></div></div>
       <div id="fSkill" class="row" role="radiogroup" aria-label="Difficulty"><h3>Difficulty</h3><div class="seg"><label><input type="radio" name="skill" id="s-0" value="0"><span>Easy</span></label><label><input type="radio" name="skill" id="s-1" value="1"><span>Medium</span></label><label><input type="radio" name="skill" id="s-2" value="2"><span>Hard</span></label></div></div>
     </div>
     <div id="sFoot">
@@ -55,7 +55,7 @@
   <p id="rLink"></p>
   <div class="cols">
     <div><h3>1. Choose your character</h3><div id="rFaces" class="faces"></div><h3 id="rPick" role="status"></h3><div id="rLooks" class="gems"></div></div>
-    <div><h3 id="rCount"></h3><div id="rBar"><i></i></div><ol id="rWho"></ol><p id="rNote"></p><div id="rSet"><h3>Teams</h3><div id="rSize"></div><div id="rTeams"></div><h3>Place</h3><div id="rMap"></div><h3>Game</h3><div id="rKind"></div><div id="rGoal"></div><h3>Who can join</h3><div id="rOpen"></div></div></div>
+    <div><h3 id="rCount"></h3><div id="rBar"><i></i></div><ol id="rWho"></ol><p id="rNote"></p><div id="rSet"><h3>Teams</h3><div id="rSize"></div><div id="rTeams"></div><h3>Place</h3><div id="rMap"></div><h3>Game</h3><div id="rKind"></div><div id="rGoal" class="slide"><input type="range" id="goal2" min="10" max="500" step="10" value="30" aria-label="Points to win"><output for="goal2">30</output></div><h3>Who can join</h3><div id="rOpen"></div></div></div>
   </div>
   <footer><button id="rGo"></button><p id="rWait"></p><button id="rLeave" class="quiet">Leave room</button></footer>
 </section>

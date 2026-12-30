@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { height } from './physics.js';
-import { SUN } from './marble.js';
+import { SUN, sunWay } from './marble.js';
 import { rng, noise, lerp, sleepy } from './util.js';
 import { beach } from './beach.js';
 import { school } from './school.js';
@@ -186,7 +186,7 @@ export function buildWorld(scene) {
   let last = ''; /** Clouds, rain, lightning and the rainbow. */
   const weather = (s, f, drift) => { const u = dome.material.uniforms; u.drift.value = drift; u.cloud.value = s.cloud; u.gloom.value = s.gloom; u.flash.value = f; u.bow.value = s.bow * (1 - s.rain) * (1 - dusk); over = s; flash = f; const k = [s.gloom.toFixed(3), s.rain.toFixed(3), f.toFixed(2)].join(); if (k !== last) { last = k; mood(); } };
   /** Keep the sharp shadows where the game is: moves with the marble, in steps. */
-  const follow = (x, z) => { const t = sun.target.position; if (Math.hypot(x - t.x, z - t.z) < 7) return; t.set(x, 0, z); sun.position.copy(SUN).multiplyScalar(60).add(t); sun.target.updateMatrixWorld(); };
+  const follow = (x, z) => { const t = sun.target.position; if (Math.hypot(x - t.x, z - t.z) < 7) return; t.set(x, 0, z); aim(); sun.target.updateMatrixWorld(); }, aim = () => sun.position.copy(SUN).multiplyScalar(60).add(sun.target.position);
   const made = {}; let now = null;
   /** Shows one of the places and hides the others. A place is built when it is first needed. */
   function show(name) {
@@ -196,5 +196,5 @@ export function buildWorld(scene) {
     const under = o => { for (; o; o = o.parent) if (o === root) return true; return false; }; g.traverse(o => { const m = o.material; if (!m?.isMeshLambertMaterial) return; const k = m.userData.sway; if (!k) { const still = under(o); m.onBeforeCompile = s => { open(s); grain(s, still); }; m.customProgramCacheKey = () => 'grain' + still; return; } m.onBeforeCompile = s => { open(s); bend(s, k); if (k < 4) glowLeaf(s); }; m.customProgramCacheKey = () => 'sway' + k; if (o.castShadow && !o.isInstancedMesh) { const d = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); d.onBeforeCompile = s => bend(s, k); d.customProgramCacheKey = () => 'swayD' + k; o.customDepthMaterial = d; } }); /* the shadows of the leaves move too */ const leafy = []; g.traverse(o => { if (o.isMesh && o.castShadow && (o.material.alphaTest > 0 || o.material.side === THREE.DoubleSide)) leafy.push(o); });
     now = made[name] = { name, g: sleepy(g), leafy, ...p };
   }
-  return { weather, show, get place() { return now?.name; }, leaves(on) { for (const o of now.leafy) o.castShadow = on; }, mood(v) { mood(v); for (const f of now.ticks) f.dusk?.(v); }, follow, cut(p, r) { CUT.value.set(p?.x || 0, p?.y || 0, p?.z || 0, p ? r : 0); }, tick(t, v = .15, d = null) { now.sway.forEach((p, i) => { const k = .015 + v * .05; p.rotation.order = 'ZXY'; p.rotation.z = Math.sin(t * .8 + i) * k - (d ? d.x : 0) * v * .16; p.rotation.x = Math.cos(t * .6 + i * 2) * k + (d ? d.y : 0) * v * .16; }); for (const f of now.ticks) f(t); } };
+  return { weather, show, get place() { return now?.name; }, leaves(on) { for (const o of now.leafy) o.castShadow = on; }, sunAt(u) { sunWay(u); aim(); }, mood(v) { mood(v); for (const f of now.ticks) f.dusk?.(v); }, follow, cut(p, r) { CUT.value.set(p?.x || 0, p?.y || 0, p?.z || 0, p ? r : 0); }, tick(t, v = .15, d = null) { now.sway.forEach((p, i) => { const k = .015 + v * .05; p.rotation.order = 'ZXY'; p.rotation.z = Math.sin(t * .8 + i) * k - (d ? d.x : 0) * v * .16; p.rotation.x = Math.cos(t * .6 + i * 2) * k + (d ? d.y : 0) * v * .16; }); for (const f of now.ticks) f(t); } };
 }

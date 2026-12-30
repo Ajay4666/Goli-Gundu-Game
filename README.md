@@ -22,7 +22,7 @@ Friends on the same Wi-Fi use the "On your network" address. A firewall may need
 
 | Game | How to win |
 | --- | --- |
-| One hole | Everybody throws from 30 m. The order is drawn by lot (red and blue by turns in team play), and the next throws when the marble has stopped. Then the nearest plays first. Each shot has a 20 second clock. A bar shows the life of every marble, above the marble and in the list. Get in the hole, hit a marble from it, get back in: 10 points, then again. Miss a step and the turn passes. Two in the hole on the opening throw: they throw again. Two in the hole during play: the shooter must knock the other out, or the other player answers. Hits take life by impact speed and by how central they are, at most 20 of 100; at zero a marble shatters and its player is out. First to the target (30, 50 or 100), or the last marble left, wins. The ground is 36 m wide and 48 m long before the loose sand begins, and every marble stays exactly where it stopped. |
+| One hole | Everybody throws from 30 m. The order is drawn by lot (red and blue by turns in team play), and the next throws when the marble has stopped. Then the nearest plays first. Each shot has a 20 second clock. A bar shows the life of every marble, above the marble and in the list. Get in the hole, hit a marble from it, get back in: 10 points, then again. Miss a step and the turn passes. Two in the hole on the opening throw: they throw again. Two in the hole during play: the shooter must knock the other out, or the other player answers. Hits take life by impact speed and by how central they are, from 1 to 20 of 100; at zero a marble shatters and its player is out. First to the target (10 to 500, set with the slider; `GOAL` in `src/rules.js`), or the last marble left, wins. The ground is 36 m wide and 48 m long before the loose sand begins, and every marble stays exactly where it stopped. |
 | Ring | Knock marbles out of the circle. You keep each one and shoot again. Most marbles wins. |
 | Three pits | Get into pits 1, 2, 3, then 2 and 1 again. A pit, or hitting a rival, gives another shot. First to finish wins. |
 
@@ -30,9 +30,9 @@ Friends on the same Wi-Fi use the "On your network" address. A firewall may need
 | --- | --- |
 | Left and right buttons, arrow keys | Aim. Hold to turn faster, all the way round. |
 | Up and down buttons, arrow keys or mouse wheel | Height: roll along the sand or shoot through the air |
-| Pull the pink knob down, then let go | Power, then flick. Push back up to cancel. |
-| Grab anywhere on the screen, pull back in any direction, let go | Aim and power together, like a catapult: the marble flies the opposite way, all 360 degrees. Go back to the start to cancel. |
-| Hold Space, then let go | Power and flick by keyboard |
+| Pull the pink knob down, then let go | Power, then flick. To cancel: push it back up, or let go on **Cancel**. |
+| Grab anywhere on the screen, pull back in any direction, let go | Aim and power together, like a catapult: the marble flies the opposite way, all 360 degrees. To cancel: go back to the start, let go on **Cancel**, touch with a second finger, or press Esc or the right mouse button. |
+| Hold Space, then let go | Power and flick by keyboard. Esc cancels. |
 | **How to play** | Pictures of the controls. They also open before your first match. |
 | Esc | Pause and rules |
 
@@ -79,13 +79,17 @@ Run `npm install` once, then `npm run build` after each change.
 
 A player who leaves an online match, or closes the browser, keeps the place for as long as the match goes on. The computer shoots for them. To come back: press "Go back in" on the home screen, or type the room code with the same name as before (this also works from another phone). If everybody is away for two minutes the room closes.
 
-## Weather, stones and damage
+## Sun, weather, stones and damage
+
+The sun goes from left to right during a match, a little with every shot, and all shadows turn with it (`sunWay` in `src/marble.js`, `DAY` in `src/main.js`: a smaller number is faster). `src/glow.js` is the light round the hole.
 
 Most of the time the sun shines and the air is almost still. A match has one strong wind or none (`WINDY`), and one rain or none (`RAINY`, both in `src/rules.js`). Clouds come before the rain. It fills the hole up to 25% (light rain), 50% (rain) or 75% (storm); water slows marbles in the hole, and wet sand lets them roll a little further. The weather is part of the match, so everybody in a room has the same. To see rain at once in a match against the computer, open the address with `#rain` at the end.
 
-The small stones on the court fly away when a marble hits them, and a big one slows or turns the marble. A hit takes at most 10 life (`WORST` in `src/rules.js`): full power, right in the middle. Every turn starts with the aim at the target, but only 85 to 100% right: up to 9 degrees to one side (`astray` in `src/main.js`).
+The small stones on the court fly away when a marble hits them, and a big one slows or turns the marble. A hit takes 1 to 20 life (`WORST` in `src/rules.js`): 20 for one right in the middle at full speed (`FULL`), less when it is slower, comes from far away or hits the side. Only a hit from the hole does damage. Every turn starts with the aim at the target, but only 85 to 100% right: up to 9 degrees to one side (`astray` in `src/main.js`).
 
 ## Sound
+
+`src/look.js` is the last step of every picture: soft dark where things touch, a glow round very bright spots, smooth edges, sharpening and colour. It also holds the fine detail of walls, wood, stone and leaves (`grain`, `glowLeaf`). `level` 2 is everything, 1 leaves out the contact shading (phones start here), 0 only smooths and colours; the game steps down by itself when a device is too slow.
 
 `src/audio.js` makes every sound. Each place has its own air: palms, koel and a temple bell in the village; waves and gulls on the beach; leaves, children and the school bell at school; glasses, a bus horn and crows at the tea stall; macaws, frogs, far howler monkeys and falling water in the forest. Marbles, sand, stones, wood and clapping are worked out as short knocks and grains (`make()`), not as notes. `AIR` sets how strong the wind and the sea are.
 

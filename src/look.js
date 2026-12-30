@@ -24,10 +24,10 @@ export function makeLook(gl, phone) {
         vec2 w=vec2(-((nw+ne)-(sw+se))-2.*(ld-le),((ne+se)-(nw+sw))+2.*(la-lb)); w=clamp(w/(min(abs(w.x),abs(w.y))+(nw+ne+sw+se)*.03),-6.,6.)*px; vec3 s1=.5*(sq(texture2D(tC,u-w*.1667).rgb)+sq(texture2D(tC,u+w*.1667).rgb)), s2=s1*.5+.25*(sq(texture2D(tC,u-w*.5).rgb)+sq(texture2D(tC,u+w*.5).rgb)); float l2=sqrt(dot(s2,Y)), mn=min(low,min(min(nw,ne),min(sw,se))), mx=max(top,max(max(nw,ne),max(sw,se))); m=min(l2<mn||l2>mx?s1:s2,vec3(.995)); }
       else m=clamp(m+(m*4.-a-b-d-e)*.18,lo*.92,min(hi*1.06,vec3(.995))); c=m/(1.-max(m.r,max(m.g,m.b)));
       if(on.x>.5){ float o=texture2D(tA,u).r; c*=mix(vec3(1.),mix(vec3(.30,.20,.17),vec3(1.),o),.92); } if(on.y>.5) c+=texture2D(tB,u).rgb*.14;
-      gl_FragColor=vec4(c,1.);
+      gl_FragColor=vec4(c*1.07+c/(1.+c*9.)*.10,1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
-      vec3 g=gl_FragColor.rgb; g=mix(g,g*g*(3.-2.*g),.16); float l=dot(g,vec3(.3,.59,.11)); g=l+(g-l)*1.09; vec2 v=u-.5; g*=1.-dot(v,v)*.26; g+=(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)/255.; gl_FragColor=vec4(g,1.); }`, { toneMapped: true });
+      vec3 g=gl_FragColor.rgb; g=mix(g,g*g*(3.-2.*g),.07); float l=dot(g,vec3(.3,.59,.11)); g=l+(g-l)*1.09; vec2 v=u-.5; g*=1.-dot(v,v)*.26; g+=(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)/255.; gl_FragColor=vec4(g,1.); }`, { toneMapped: true });
   const S = new THREE.Vector2();
   return {
     /** 2: everything, 1: without the contact shading, 0: only colour. */

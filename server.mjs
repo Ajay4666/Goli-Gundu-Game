@@ -5,7 +5,7 @@
 import http from 'http'; import fs from 'fs'; import os from 'os'; import path from 'path'; import { randomInt, randomUUID } from 'crypto'; import { fileURLToPath } from 'url'; import { WebSocketServer } from 'ws';
 import { setCourt, step, launch, MAPS } from './src/physics.js';
 import { PEOPLE } from './src/people.js';
-import { newGame, mine, forAI, crossed, touched, damage, settle, aimedAt, hunters, verdict, MARBLES, CHARACTERS, SHOT, SIZES } from './src/rules.js';
+import { newGame, mine, forAI, crossed, touched, damage, settle, aimedAt, hunters, verdict, goalOf, MARBLES, CHARACTERS, SHOT, SIZES } from './src/rules.js';
 import { think } from './src/ai.js';
 import { newDuel, order, tickDuel, brain, LIMIT } from './src/duel.js';
 const dir = path.dirname(fileURLToPath(import.meta.url)), local = process.argv.includes('--local'), port = +(process.env.PORT || 8000);
@@ -128,7 +128,7 @@ function enter(q, m, ws) { q.seats = q.seats.filter(s => s.ws); if (q.seats.leng
 function set(r, m) {
   if (typeof m.map === 'string' && Object.hasOwn(MAPS, m.map)) r.map = m.map; if (typeof m.open === 'boolean') r.open = m.open; if (m.teams === 'pick' || m.teams === 'random') r.teams = m.teams;
   if (SIZES.includes(m.size) && (!m.size || m.size * 2 >= persons(r).length)) r.size = m.size; // never too small for the people who are already here
-  deal(r);  if (['hole', 'ring', 'pits'].includes(m.kind)) r.kind = m.kind; if ([30, 50, 100].includes(m.goal)) r.goal = m.goal; }
+  deal(r);  if (['hole', 'ring', 'pits'].includes(m.kind)) r.kind = m.kind; if (Number.isFinite(m.goal)) r.goal = goalOf(m.goal); }
 function drop(ws) { // during a match the seat is kept, so a player who left or lost the connection can come back
   const r = ws.room; if (!r) return; ws.room = null; const i = r.seats.findIndex(s => s.ws === ws); if (i < 0) return; const on = live(r); if (on) { r.seats[i].ws = null; if (may(r.G, i) && !r.seats.some((s, k) => s.ws && may(r.G, k))) clock(r, Math.max(0, r.free - Date.now())); } else r.seats.splice(i, 1);
   if (!on) stopDuel(r);

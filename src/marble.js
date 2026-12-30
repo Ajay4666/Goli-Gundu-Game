@@ -2,6 +2,9 @@
 import * as THREE from 'three';
 import { R } from './physics.js';
 export const SUN = new THREE.Vector3(-.78, .62, -.3).normalize();
+/** The way of the sun: 0 where a match begins, low on the left; .5 high in front; 1 low on the right. Every picture uses this same SUN. */
+export const sunWay = u => { const k = Math.sin(Math.PI * u); return SUN.set(-.78 + 1.64 * u, .62 + .38 * k, -.3 - .3 * k).normalize(); };
+export const SUN0 = Math.atan2(-.3, -.78);
 const geo = new THREE.SphereGeometry(R, 40, 28), C = c => new THREE.Color(c);
 /** What the glass mirrors: a warm sky, the sand and the sun. */
 export const ENV = `vec3 env(vec3 d){ vec3 sky=mix(vec3(1.,.80,.55),vec3(.36,.60,.86),smoothstep(0.,.65,d.y)); vec3 sand=vec3(.66,.40,.20)*(.55+.45*smoothstep(-1.,0.,d.y)); vec3 c=mix(sand,sky,smoothstep(-.05,.05,d.y)); return c+vec3(1.,.85,.6)*pow(max(dot(d,sun),0.),24.)*1.2; }`;
