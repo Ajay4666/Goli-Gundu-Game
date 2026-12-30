@@ -55,6 +55,8 @@ On a phone there is a stick for the left thumb (left and right walk, down ducks)
 
 The blue bar is strength: every move uses some and it comes back. The gold bar fills with every hit given or taken. Hits in quick succession do a little more each time.
 
+"How to play" on the main page and the ? button show every move as a short film. It also opens by itself before the first match and in the first room.
+
 The white line shows only the start of the path, and never reach another marble.
 
 ## Change the game
@@ -76,6 +78,7 @@ Run `npm install` once, then `npm run build` after each change.
 | `src/jokes.js` | The painted marbles: faces and food. |
 | `src/people.js` | The 40 characters: names, a funny line, clothes, hair, and what they wear (`wear`). `src/portraits.webp` holds their pictures in the same order. |
 | `src/fancy.js`, `src/costumes.js` | Crowns, helmets, capes, the duck and the other things people wear |
+| `src/lesson.js`, `src/court.webp`, `src/hands.webp` | How to play: a film with a sample hand, five steps, one version for fingers and one for mouse and keys |
 | `src/show.js` | The living preview while choosing a character and a marble |
 | `src/kids.js`, `src/hand.js`, `src/world.js` | Bodies and movement, hands, sky and village |
 | `src/face.js` | Faces: the moods (`MOODS`), and which of them come by themselves as a marble gets damaged (`IDLE`) |

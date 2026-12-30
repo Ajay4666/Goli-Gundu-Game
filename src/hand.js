@@ -17,16 +17,16 @@ export const POSE = {
 // the marble, and pulls them back. When it opens, the finger springs forward and throws the marble.
 // The angles of the left hand come from a search for a grip where thumb, fingertip, marble and forefinger touch and nothing goes through anything else.
 const TILT = .5, SIDE = .6, V3 = (...a) => new THREE.Vector3(...a), UPRIGHT = new THREE.Quaternion().setFromEuler(new THREE.Euler(-TILT, 0, -SIDE, 'ZYX')); // the fingers point a little up, and the hand leans over to the side of the other hand
-/** Size of a marble beside a hand of size 1. */
-export const GOLI = .12;
+/** Size of a marble beside a hand of size 1: just the size it has on the ground (R in physics.js), so it never changes when it is taken up or shot. */
+export const GOLI = .2, SIT = V3(-0.019, -0.246, 0.025); // SIT: its middle, seen from the drawn fingertip
 const PROP = (() => { const t = [V3(.15, -.04, .1)], stand = UPRIGHT.clone().invert(); for (const [x, y, z, l] of [[.6, -.35, .7, .24], [.3, -.55, .75, .2], [.05, -.3, .95, .16]]) t.push(V3(x, y, z).setLength(l).applyQuaternion(stand).add(t.at(-1))); return t.map(p => p.toArray()); })();
 const LIMP = { i: [.55, .38, .22], r: [1.02, .55, .3], p: [1.3, .5, .3], t: PROP };
 /** Bend of the drawn finger: `p` 0 lightly bent back, 1 as far as it goes. */
 export const drawn = p => [-1.04, -.24, -.16].map(v => v * lerp(1, 1.36, p));
 const SPRUNG = [.34, .32, .18];
 POSE.bow = { ...LIMP, m: drawn(0) }; POSE.drawn = { ...LIMP, m: drawn(1) }; POSE.sprung = { ...LIMP, m: SPRUNG };
-POSE.pinch = { i: [.04, .83, .45], yaw: { i: .04 }, m: [.55, .72, .43], r: [.85, .94, .56], p: [.92, 1.11, .66], t: [[.13, -.04, .1], [.238, -.207, .267], [.28, -.337, .413], [.303, -.452, .522]] };
-const GRIP = { at: V3(.735, -.056, -.187), turn: new THREE.Quaternion().setFromEuler(new THREE.Euler(1.203, 1.185, -1.323, 'ZYX')) }; // the left wrist, seen from the drawn fingertip
+POSE.pinch = { i: [0.114, 0.835, 0.319], yaw: { i: 0.117 }, m: [.55, .72, .43], r: [.85, .94, .56], p: [.92, 1.11, .66], t: [[0.13, -0.04, 0.1], [0.263, -0.233, 0.211], [0.328, -0.389, 0.319], [0.368, -0.522, 0.397]] };
+const GRIP = { at: V3(0.653, -0.186, -0.324), turn: new THREE.Quaternion().setFromEuler(new THREE.Euler(1.181, 1.217, -1.335, 'ZYX')) }; // the left wrist, seen from the drawn fingertip
 const PART = { i: [-.5, -.3, -.15], t: .4 }; // how far forefinger and thumb open to let go
 { const P = POSE.pinch, c = Math.cos(PART.t), s = Math.sin(PART.t), [k, ...rest] = P.t; POSE.let = { ...P, i: P.i.map((v, j) => v + PART.i[j]), t: [k, ...rest.map(([x, y, z]) => { y -= k[1]; z -= k[2]; return [x, k[1] + y * c - z * s, k[2] + y * s + z * c]; })] }; }
 const AXIS = V3(1, 0, 0);
@@ -35,7 +35,7 @@ export function bow(p, K) {
   const m = drawn(p), k = F.m[0], tip = V3(...k); let a = 0; F.m[1].forEach((l, j) => { a += m[j]; tip.y -= Math.sin(a) * l; tip.z += Math.cos(a) * l; });
   const right = V3(-.3, .05 - V3(...PROP[3]).applyQuaternion(UPRIGHT).y, -.72), turn = UPRIGHT.clone().multiply(new THREE.Quaternion().setFromAxisAngle(AXIS, a)); tip.applyQuaternion(UPRIGHT).add(right);
   const on = v => v.applyQuaternion(turn).add(tip).multiplyScalar(K);
-  return { marble: on(V3(0, -.055 - GOLI + .006, -.005)), left: on(GRIP.at.clone()), leftTurn: turn.clone().multiply(GRIP.turn), right: right.multiplyScalar(K), rightTurn: UPRIGHT };
+  return { marble: on(SIT.clone()), left: on(GRIP.at.clone()), leftTurn: turn.clone().multiply(GRIP.turn), right: right.multiplyScalar(K), rightTurn: UPRIGHT };
 }
 
 function flesh(pose, S, rig) {
@@ -63,7 +63,7 @@ export const skinMaterial = S => { const m = furMaterial({ rough: .58, fur: .05,
 
 /** Your own two hands. The origin is the ground under the marble, +z the way it will go. `userData.dress` gives them a skin and shirt colour. */
 export function makeHand(skin = '#8a5232', cloth = '#c81e5b') {
-  const S = '#c4c4c4', K = .8, g = new THREE.Group(), skins = [], sleeves = [], clothM = new THREE.MeshStandardMaterial({ roughness: .95, side: THREE.DoubleSide }), rest = bow(0, K), WR = V3(0, 0, -.05);
+  const S = '#c4c4c4', K = 1, g = new THREE.Group(), skins = [], sleeves = [], clothM = new THREE.MeshStandardMaterial({ roughness: .95, side: THREE.DoubleSide }), rest = bow(0, K), WR = V3(0, 0, -.05);
   /** One hand with its arm. `at`, `turn`: how the hand stands at rest; `arm`: points from the wrist to the shoulder; the left hand (`side` 1) is a right one in the mirror. */
   const make = (pose, at, turn, side, rig, arm) => {
     const { out, joints: J } = flesh(pose, S, rig), M = new THREE.Matrix4().compose(at, turn, V3(side > 0 ? -K : K, K, K)), back = M.clone().invert(), elbow = arm.map(p => V3(...p).multiplyScalar(K).add(at)), [b, c, d] = elbow.map(p => p.clone().applyMatrix4(back));
