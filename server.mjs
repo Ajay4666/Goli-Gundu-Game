@@ -5,11 +5,11 @@
 import http from 'http'; import fs from 'fs'; import os from 'os'; import path from 'path'; import { randomInt, randomUUID } from 'crypto'; import { fileURLToPath } from 'url'; import { WebSocketServer } from 'ws';
 import { setCourt, step, launch, MAPS } from './src/physics.js';
 import { PEOPLE } from './src/people.js';
-import { newGame, mine, forAI, crossed, touched, damage, settle, aimedAt, hunters, verdict, goalOf, MARBLES, CHARACTERS, SHOT, SIZES, leave } from './src/rules.js';
+import { newGame, mine, forAI, crossed, touched, damage, settle, aimedAt, hunters, verdict, goalOf, MARBLES, CHARACTERS, SHOT, ROOM_SIZES, leave } from './src/rules.js';
 import { think } from './src/ai.js';
 import { newDuel, order, tickDuel, brain, LIMIT } from './src/duel.js';
 const dir = path.dirname(fileURLToPath(import.meta.url)), local = process.argv.includes('--local'), port = +(process.env.PORT || 8000);
-const TURN = +(process.env.TURN_MS || SHOT * 1000), LAG = Math.min(TURN, 6000), AWAY = Math.min(TURN, 4000), SEATS = 10, LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const TURN = +(process.env.TURN_MS || SHOT * 1000), LAG = Math.min(TURN, 6000), AWAY = Math.min(TURN, 4000), SEATS = 20, LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const FILES = { '/': ['index.html', 'text/html'], '/index.html': ['index.html', 'text/html'], '/game.js': ['game.js', 'text/javascript'], '/game.css': ['game.css', 'text/css'] }; // nothing else in the folder is served
 const lanIP = () => { const l = Object.entries(os.networkInterfaces()).filter(([n]) => !/^(docker|br-|veth|virbr)/.test(n)).flatMap(([, a]) => a).filter(a => a.family === 'IPv4' && !a.internal); return local ? null : l[0]?.address; };
 
@@ -166,7 +166,7 @@ function create(ws, m) { if (nameless(m, ws)) return; const q = { code: newCode(
 function enter(q, m, ws) { if (nameless(m, ws)) return; q.seats = q.seats.filter(s => s.ws); if (q.seats.length >= limit(q)) return send(ws, { t: 'no', why: `That room is full (${limit(q)} players)` }); q.G = null; q.seats.push(person(q, m, ws)); deal(q); sit(q, q.seats.length - 1, ws); }
 function set(r, m) {
   if (typeof m.map === 'string' && Object.hasOwn(MAPS, m.map)) r.map = m.map; if (typeof m.open === 'boolean') r.open = m.open; if (m.teams === 'pick' || m.teams === 'random') r.teams = m.teams;
-  if (SIZES.includes(m.size) && (!m.size || m.size * 2 >= persons(r).length)) r.size = m.size; // never too small for the people who are already here
+  if (ROOM_SIZES.includes(m.size) && (!m.size || m.size * 2 >= persons(r).length)) r.size = m.size; // never too small for the people who are already here
   deal(r);  if (['hole', 'ring'].includes(m.kind)) r.kind = m.kind; if (Number.isFinite(m.goal)) r.goal = goalOf(m.goal); }
 function drop(ws) { // during a match the seat is kept, so a player who left or lost the connection can come back
   const r = ws.room; if (!r) return; ws.room = null; const i = r.seats.findIndex(s => s.ws === ws); if (i < 0) return; const on = live(r); if (on) { r.seats[i].ws = null; if (may(r.G, i) && !r.seats.some((s, k) => s.ws && may(r.G, k))) clock(r, Math.max(0, r.free - Date.now())); } else r.seats.splice(i, 1);

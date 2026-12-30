@@ -10,7 +10,7 @@ export const MARBLES = 40, CHARACTERS = 48; // how many designs there are to cho
 export const lineOf = kind => kind === 'hole' ? FAR : LINE;
 
 /** Team play: 0 is the red team, 1 the blue one. Without teams everybody is everybody's rival. */
-export const TEAMS = ['Red', 'Blue'], SIZES = [0, 2, 3, 4, 5];
+export const TEAMS = ['Red', 'Blue'], SIZES = [0, 2, 3, 4, 5], ROOM_SIZES = [...SIZES, 10]; // the biggest teams only in rooms
 export const foe = (G, a, b) => a !== b && !(G.teams && G.players[a].team === G.players[b].team);
 /** The points that count for this player: their own, or those of the whole team. */
 export const points = (G, i) => G.teams ? G.players.reduce((n, p) => n + (p.team === G.players[i].team ? p.score : 0), 0) : G.players[i].score;
@@ -41,14 +41,14 @@ function weather(G) {
 export function newGame(kind, players, goal = 50, map = 'village') {
   const G = { map, teams: players.some(p => p.team != null), kind, players: players.map(p => ({ ...p, score: 0, life: 100, out: false })), balls: [], stones: scatter(kind, map), sky: sky('sun', Math.random() * 6.28), omen: omen(), turn: 0, hits: [], gained: 0, over: false, goal };
   if (kind === 'hole') Object.assign(G, { phase: 'throw', stage: 'throw', duel: [] });
-  players.forEach((p, i) => G.balls.push(ball((i - (players.length - 1) / 2) * 1.1, lineOf(kind), { id: i, p: i, look: p.look })));
+  players.forEach((p, i) => G.balls.push(ball((i - (players.length - 1) / 2) * (players.length > 10 ? .8 : 1.1), lineOf(kind), { id: i, p: i, look: p.look })));
   if (G.teams && kind !== 'hole') { const [a, b] = [0, 1].map(t => players.map((_, i) => i).filter(i => players[i].team === t)); G.line = []; for (let i = 0; i < Math.max(a.length, b.length); i++) for (const l of [a, b]) if (l[i] != null) G.line.push(l[i]); } // red and blue by turns
   if (kind === 'hole') { G.order = drawLots(players); G.queue = [...G.order]; G.turn = G.queue[0]; }
   if (kind === 'ring') {
     const n = [0, 9, 11, 13, 13][players.length] || Math.min(21, 5 + players.length * 2), turn = Math.random() * 6, spots = [[0, 0]]; // one in the middle, then two loose circles
     for (let i = 0; i < 4; i++) spots.push([Math.sin(turn + i * 1.571) * 1, Math.cos(turn + i * 1.571) * 1]);
     for (let i = 0; i < n - 5; i++) { const a = turn + .4 + i / (n - 5) * 6.283; spots.push([Math.sin(a) * 2.05, Math.cos(a) * 2.05]); }
-    const used = players.map(p => p.look); let k = 0; spots.slice(0, n).forEach(([x, z], i) => { while (used.includes(k % MARBLES)) k++; G.balls.push(ball(x + (Math.random() - .5) * .14, z + (Math.random() - .5) * .14, { id: 10 + i, p: -1, look: k++ % MARBLES })); });
+    const used = players.map(p => p.look); let k = 0; spots.slice(0, n).forEach(([x, z], i) => { while (used.includes(k % MARBLES)) k++; G.balls.push(ball(x + (Math.random() - .5) * .14, z + (Math.random() - .5) * .14, { id: 100 + i, p: -1, look: k++ % MARBLES })); });
   }
   G.total = G.balls.filter(b => b.p < 0).length; return G;
 }

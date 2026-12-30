@@ -1,6 +1,6 @@
 # Goli Gundu (கோலி குண்டு)
 
-A 3D game of village marbles for the browser. Play against the computer, or online with friends in a room. Choose from 48 characters (16 of them dressed up: a robot, a king, a banana and others), 40 marbles and five places: the village, the beach, the tea stall, the school and a clearing in the Amazon forest. Play alone against everybody, or in two teams: 2 v 2, 3 v 3, 4 v 4 or 5 v 5.
+A 3D game of village marbles for the browser. Play against the computer, or online with friends in a room. Choose from 48 characters (16 of them dressed up: a robot, a king, a banana and others), 40 marbles and five places: the village, the beach, the tea stall, the school and a clearing in the Amazon forest. Play alone against everybody, or in two teams: 2 v 2, 3 v 3, 4 v 4, 5 v 5, or 10 v 10 in a room.
 
 ## Play
 
@@ -10,7 +10,7 @@ Double-click `index.html`. No internet or server is needed. Chrome, Edge and Fir
 
 1. Run `npm install` once, then `npm start`. The terminal shows two addresses.
 2. Open the game, choose **Friends online**, then **Create a room**.
-3. Send friends the link or the 5-letter code. They open the address, type the code and press **Join**. 2 to 10 can play.
+3. Send friends the link or the 5-letter code. They open the address, type the code and press **Join**. 2 to 20 can play.
 4. Everyone gets a character and can change it, then picks a marble. Picking the marble makes them ready. Nobody can take a character or marble that another player has.
 5. The host picks the place, the game and the teams, and presses **Start**.
 
@@ -30,6 +30,7 @@ Friends on the same Wi-Fi use the "On your network" address. A firewall may need
 | Left and right buttons, arrow keys | Aim. Hold to turn faster, all the way round. |
 | Up and down buttons, arrow keys or mouse wheel | Height: roll along the sand or shoot through the air |
 | Pull the pink knob down, then let go | Power, then flick. To cancel: push it back up, or let go on **Cancel**. |
+| On a phone: swipe sideways on the upper part of the screen | Turn all the way round, as far as you like. It never shoots. |
 | Grab anywhere on the screen, pull back in any direction, let go | Aim and power together, like a catapult: the marble flies the opposite way, all 360 degrees. To cancel: go back to the start, let go on **Cancel**, touch with a second finger, or press Esc or the right mouse button. |
 | Hold Space, then let go | Power and flick by keyboard. Esc cancels. |
 | **How to play** | Pictures of the controls. They also open before your first match. |
