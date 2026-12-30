@@ -2,6 +2,7 @@
 // so that a crown costs no more than a button. Places are those of the figure in BONES (kids.js): eyes at 7.36, top of the head 8.1.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { costumes } from './costumes.js';
 const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .55, side: THREE.DoubleSide }), metal = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .28, metalness: .35, emissive: '#1a1206', side: THREE.DoubleSide }), glass = new THREE.MeshStandardMaterial({ color: '#dff4ff', roughness: .06, transparent: true, opacity: .2, depthWrite: false });
 const sph = (r, a = 18, b = 12, ...o) => new THREE.SphereGeometry(r, a, b, ...o), cyl = (a, b, h, n = 20, open = false) => new THREE.CylinderGeometry(a, b, h, n, 1, open), tor = (r, t, a = 6.2832) => new THREE.TorusGeometry(r, t, 8, 30, a), cone = (r, h, n = 16) => new THREE.ConeGeometry(r, h, n), box = (x, y, z) => new THREE.BoxGeometry(x, y, z), cap = (r, l) => new THREE.CapsuleGeometry(r, l, 4, 10);
 /** A tube through points. */
@@ -30,6 +31,7 @@ const THINGS = {
   umbrella(a) { ring(8).forEach((t, i) => a('head', new THREE.SphereGeometry(1.35, 5, 6, t, Math.PI / 4, 0, 1.25), ['#ff3d6e', '#ffd034', '#2fae5a', '#2f7fd6'][i % 4], 0, 8.0, -.04, { scale: [1, .62, 1] })); a('head', cyl(.03, .03, .5, 6), '#3a2a1c', 0, 8.9, -.04); a('head', sph(.07), RED, 0, 9.14, -.04); a('head', tor(.62, .05), '#2b130b', 0, 7.76, -.04, { rot: [1.57, 0, 0] }); },
   alien(a, s) { for (const e of [-1, 1]) { a('head', tube([[e * .22, 7.95, .1], [e * .34, 8.3, .12], [e * .5, 8.66, .14]], .05), s.skin, 0, 0, 0); a('head', sph(.2), '#ffffff', e * .52, 8.8, .16); a('head', sph(.1), '#7a1fd0', e * .52, 8.82, .3); a('head', sph(.05), '#0a0510', e * .52, 8.83, .375); a('head', cone(.13, .4, 10), s.skin, e * .72, 7.4, -.02, { rot: [0, 0, -e * 1.2] }); } for (const [x, y, z] of [[.34, 7.75, .46], [-.42, 7.0, .42], [.46, 6.98, .36]]) a('head', sph(.06), '#2f8a3a', x, y, z); },
 };
+Object.assign(THINGS, costumes({ sph, cyl, tor, cone, box, cap, tube, ring, GOLD, RED }));
 /** Puts everything in `spec.wear` on the figure. */
 export function wearing(spec, BONES, B) {
   const heaps = {}, col = new THREE.Color(), e = new THREE.Euler(), q = new THREE.Quaternion(), M = new THREE.Matrix4();

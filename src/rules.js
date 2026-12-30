@@ -8,7 +8,7 @@ export const GOAL = [10, 500, 10], goalOf = v => { const [a, b, s] = GOAL; retur
 export const SHOT = 15;
 /** The steepest throw, in radians: 80 degrees. */
 export const STEEP = 1.4;
-export const MARBLES = 40, CHARACTERS = 48; // how many designs there are to choose from
+export const MARBLES = 56, CHARACTERS = 40; // how many designs there are to choose from
 export const lineOf = kind => kind === 'hole' ? FAR : LINE;
 
 /** Team play: 0 is the red team, 1 the blue one. Without teams everybody is everybody's rival. */
@@ -141,6 +141,12 @@ export function leave(G, i) {
 }
 /** Ring and three pits: who is next. */
 function following(G) { const l = G.line || G.players.map((_, i) => i); do G.turn = l[(l.indexOf(G.turn) + 1) % l.length]; while (G.players[G.turn].out); G.hits = []; }
+/** The time is over and nothing was pulled: no shot, the marble stays where it is and the next player goes on. In the opening throw it then counts from the line. */
+export function skip(G) {
+  const ev = { skipped: true, who: G.turn, sunk: [] }; if (G.over || G.pend != null) return ev; G.struck = null; G.fell = [];
+  if (G.kind !== 'hole') following(G); else if (G.phase === 'throw') { G.queue = G.queue.filter(i => i !== G.turn); if (G.queue.length) G.turn = G.queue[0]; else opened(G, ev); } else pass(G);
+  return ev;
+}
 function settleHole(G) {
   const ev = { sunk: [], again: false, who: G.turn, stage: G.stage, struck: G.struck, points: 0 }, P = G.players, b = mine(G), n = P.length;
   const home = inPit(b, HOLE); if (home) ev.sunk.push(G.turn); G.struck = null;

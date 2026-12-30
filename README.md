@@ -1,6 +1,6 @@
 # Goli Gundu (கோலி குண்டு)
 
-A 3D game of village marbles for the browser. Play against the computer, or online with friends in a room. Choose from 48 characters (16 of them dressed up: a robot, a king, a banana and others), 40 marbles and five places: the village, the beach, the tea stall, the school and a clearing in the Amazon forest. Play alone against everybody, or in two teams: 2 v 2, 3 v 3, 4 v 4, 5 v 5, or 10 v 10 in a room.
+A 3D game of village marbles for the browser. Play against the computer, or online with friends in a room. Choose from 40 characters, 20 boys and 20 girls, all dressed up (a robot, a king, a traffic light, a girl caught by a fish and others), 56 marbles (16 of them jokes: faces and food) and five places: the village, the beach, the tea stall, the school and a clearing in the Amazon forest. Play alone against everybody, or in two teams: 2 v 2, 3 v 3, 4 v 4, 5 v 5, or 10 v 10 in a room.
 
 ## Play
 
@@ -18,7 +18,7 @@ Double-click `index.html`. No internet or server is needed. Chrome, Edge and Fir
 
 **Teams.** With *Choose your team* everybody taps **Join** on Red or Blue, and the host can move the others. With *Random teams* everybody is mixed when the match starts. The computer plays the empty places, and at least 2 real players are needed. The points of a team count together. Hitting a marble of your own team counts for nothing and does no damage. A team loses when all its marbles are broken.
 
-Friends on the same Wi-Fi use the "On your network" address. A firewall may need to allow the port: `sudo ufw allow 8000/tcp`. Friends elsewhere need a tunnel or a hosted server. Keep the terminal open while you play. A player who is away, or takes over 15 seconds, gets a shot from the computer.
+Friends on the same Wi-Fi use the "On your network" address. A firewall may need to allow the port: `sudo ufw allow 8000/tcp`. Friends elsewhere need a tunnel or a hosted server. Keep the terminal open while you play. A player who is away, or does not pull within 15 seconds, is left out for that turn; nobody shoots for them. A shot that is already pulled back when the time ends goes off.
 
 | Game | How to win |
 | --- | --- |
@@ -29,10 +29,10 @@ Friends on the same Wi-Fi use the "On your network" address. A firewall may need
 | --- | --- |
 | Left and right buttons, arrow keys | Aim. Hold to turn faster, all the way round. |
 | Up and down buttons, arrow keys or mouse wheel | Height: roll along the sand or shoot through the air |
-| Pull the pink knob down, then let go | Power from 0 to 100%, then flick. To cancel: push it up into **Cancel**, the top part of the same bar. |
+| Pull your marble in the tube down, then let go | Power from 0 to 100%, then flick. To cancel: push it up into the red hole at the top of the tube. |
 | On a phone: pull your marble in the small tube down, then let go | One thumb sets both: down is the power, sliding left while you pull is the height (right is lower again). To cancel: push it up into the red hole. |
 | On a phone: swipe anywhere on the screen | There are no keys. Left and right turn: slow aims finely, quick turns further, and a finger that stays at the edge goes on turning. Up and down change the height, up to 80 degrees. A swipe never shoots, and it works while the other thumb pulls. |
-| Grab anywhere on the screen (on a phone: grab your marble), pull back in any direction, let go | Aim and power together, like a catapult: the marble flies the opposite way, all 360 degrees. To cancel: go back to the start, let go on **Cancel**, tap with a second finger, or press Esc or the right mouse button. |
+| Grab anywhere on the screen (on a phone: grab your marble), pull back in any direction, let go | Aim and power together, like a catapult: the marble flies the opposite way, all 360 degrees. To cancel: go back to the start, let go on the red hole, tap with a second finger, or press Esc or the right mouse button. |
 | Hold Space, then let go | Power and flick by keyboard. Esc cancels. |
 | **How to play** | Pictures of the controls. They also open before your first match. |
 | Esc | Menu and rules |
@@ -73,8 +73,9 @@ Run `npm install` once, then `npm run build` after each change.
 | `src/shatter.js` | A marble breaking into pieces of glass |
 | `src/ai.js` | How well the computer plays (`SKILL`) |
 | `src/marble.js` | Marble designs (`LOOKS`) and their names. `src/marbles.webp` holds their pictures in the same order. |
-| `src/people.js` | The 48 characters: names, a funny line, clothes, hair, and what they wear (`wear`). `src/portraits.webp` holds their pictures in the same order. |
-| `src/fancy.js` | Crowns, helmets, capes, the duck and the other things people wear |
+| `src/jokes.js` | The painted marbles: faces and food. |
+| `src/people.js` | The 40 characters: names, a funny line, clothes, hair, and what they wear (`wear`). `src/portraits.webp` holds their pictures in the same order. |
+| `src/fancy.js`, `src/costumes.js` | Crowns, helmets, capes, the duck and the other things people wear |
 | `src/show.js` | The living preview while choosing a character and a marble |
 | `src/kids.js`, `src/hand.js`, `src/world.js` | Bodies and movement, hands, sky and village |
 | `src/face.js` | Faces: the moods (`MOODS`), and which of them come by themselves as a marble gets damaged (`IDLE`) |
@@ -90,7 +91,7 @@ Run `npm install` once, then `npm run build` after each change.
 
 Removing and a new host are in the match menu (`petition` and `counted` in `server.mjs`).
 
-A player who leaves an online match, or closes the browser, keeps the place for as long as the match goes on. The computer shoots for them. To come back: press "Go back in" on the page after **Play**, or type the room code with the same name as before (this also works from another phone). If everybody is away for two minutes the room closes.
+A player who leaves an online match, or closes the browser, keeps the place for as long as the match goes on. Their turns are left out. To come back: press "Go back in" on the page after **Play**, or type the room code with the same name as before (this also works from another phone). If everybody is away for two minutes the room closes.
 
 ## Sun, weather, stones and damage
 

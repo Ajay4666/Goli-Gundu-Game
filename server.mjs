@@ -5,7 +5,7 @@
 import http from 'http'; import fs from 'fs'; import os from 'os'; import path from 'path'; import { randomInt, randomUUID } from 'crypto'; import { fileURLToPath } from 'url'; import { WebSocketServer } from 'ws';
 import { setCourt, step, launch, MAPS } from './src/physics.js';
 import { PEOPLE } from './src/people.js';
-import { newGame, mine, forAI, crossed, touched, damage, settle, aimedAt, hunters, verdict, goalOf, MARBLES, CHARACTERS, SHOT, ROOM_SIZES, leave, STEEP } from './src/rules.js';
+import { newGame, mine, forAI, crossed, touched, damage, settle, aimedAt, hunters, verdict, goalOf, MARBLES, CHARACTERS, SHOT, ROOM_SIZES, leave, STEEP, skip } from './src/rules.js';
 import { think } from './src/ai.js';
 import { newDuel, order, tickDuel, brain, LIMIT } from './src/duel.js';
 const dir = path.dirname(fileURLToPath(import.meta.url)), local = process.argv.includes('--local'), port = +(process.env.PORT || 8000);
@@ -120,10 +120,12 @@ function wish(r, i, m) {
   if (f.step === 'ask' && i === f.b) { if (!m.yes) return ruling(r, false); ballot(r); }
   else if (f.step === 'vote' && i !== f.b && !r.G.players[i].out && f.votes[i] == null) { f.votes[i] = m.yes; tally(r); }
 }
-/** A player who is away or takes too long gets a shot from the computer, so the others never wait for ever. */
+/** No shot from this player: the match goes on with the next one. */
+function pass(r) { const G = r.G, from = r.seq; setCourt(r.kind, r.map, G.sky); const ev = skip(G); r.seq++; r.begun.clear(); all(r, { t: 'skip', from, seq: r.seq, ev, G }); clock(r, 600); }
+/** A player who is away or takes too long is left out, so the others never wait for ever. Only computer players get their shots from the computer. */
 function clock(r, playing) {
   clearTimeout(r.timer); const G = r.G, seq = r.seq; if (G.pend != null) return; /* a fight is on: the match waits */ const here = r.seats.some((s, i) => s.ws && may(G, i)); r.free = Date.now() + playing;
-  r.timer = setTimeout(() => { if (r.G !== G || r.seq !== seq || G.over) return; if (!r.seats.some(s => s.ws)) return clock(r, 5000); setCourt(r.kind, r.map, r.G?.sky); const s = think(forAI(G), 1); shot(r, s.a, s.p, s.e, true); }, playing + (here ? TURN + LAG : r.seats[G.turn]?.bot ? Math.min(AWAY, 1500) : AWAY));
+  r.timer = setTimeout(() => { if (r.G !== G || r.seq !== seq || G.over) return; if (!r.seats.some(s => s.ws)) return clock(r, 5000); if (!r.seats[G.turn]?.bot) return pass(r); setCourt(r.kind, r.map, r.G?.sky); const s = think(forAI(G), 1); shot(r, s.a, s.p, s.e, true); }, playing + (here ? TURN + LAG : r.seats[G.turn]?.bot ? Math.min(AWAY, 1500) : AWAY));
 }
 
 const wss = new WebSocketServer({ server: srv, maxPayload: 4096, verifyClient: ({ origin, req }) => { try { return !origin || new URL(origin).host === req.headers.host; } catch { return false; } } });
@@ -158,6 +160,7 @@ wss.on('connection', ws => {
     if (m.t === 'punch') { const f = r.duel, s = !f || m.seq !== f.seq ? -1 : me === f.a ? 0 : me === f.b ? 1 : -1; if (s >= 0 && order(f.D, s, m.move, m.v)) f.fresh = true; return; }
     if (m.t === 'sync' && on) return send(ws, state(r, me)); if (m.t === 'ready' && on && m.seq === r.seq) return begin(r, me);
     if (on && G.turn === me && m.t === 'aim') return all(r, { t: 'aim', who: me, a: num(m.a, -100, 100), p: num(m.p, 0, 1), e: num(m.e, 0, STEEP) }, ws);
+    if (on && G.pend == null && may(G, me) && m.t === 'skip' && m.seq === r.seq) return pass(r);
     if (on && G.pend == null && may(G, me) && m.t === 'shoot' && m.seq === r.seq) { return shot(r, num(m.a, -100, 100), num(m.p, .05, 1), num(m.e, 0, STEEP), false); }
   });
   ws.on('close', () => { clearInterval(calm); drop(ws); });
