@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 const NEAR = `uniform highp sampler2D tD; uniform mat4 iP; varying vec2 u; float dep(vec2 p){ return texture2D(tD,p).x; } vec3 at(vec2 p,float d){ vec4 q=iP*vec4(vec3(p,d)*2.-1.,1.); return q.xyz/q.w; } `;
 export function makeLook(gl, phone) {
-  const can = gl.extensions.has('EXT_color_buffer_float') || gl.extensions.has('EXT_color_buffer_half_float'); if (!can) return { level: 0, less() {}, more() { return false; }, size() {}, render: (s, c) => gl.render(s, c), warm: (s, c) => gl.compile(s, c) };
+  const can = gl.extensions.has('EXT_color_buffer_float') || gl.extensions.has('EXT_color_buffer_half_float'); if (!can) return { level: 0, scale: 1, less() {}, more() { return false; }, size() {}, render: (s, c) => gl.render(s, c), warm: (s, c) => gl.compile(s, c) };
   const half = { type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: false }, main = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 0 }); main.depthTexture = new THREE.DepthTexture(4, 4, THREE.UnsignedIntType);
   const ao = [0, 1].map(() => new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false, format: THREE.RGFormat, type: THREE.HalfFloatType })), glow = [0, 1, 2].map(() => new THREE.WebGLRenderTarget(4, 4, half)), back = [0, 1].map(() => new THREE.WebGLRenderTarget(4, 4, half));
   const scene = new THREE.Scene(), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 2, 0, 0, 2], 2)); const tri = new THREE.Mesh(g, null); tri.frustumCulled = false; scene.add(tri);
@@ -28,17 +28,27 @@ export function makeLook(gl, phone) {
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
       vec3 g=gl_FragColor.rgb; g=mix(g,g*g*(3.-2.*g),.07); float l=dot(g,vec3(.3,.59,.11)); g=l+(g-l)*1.09; vec2 v=u-.5; g*=1.-dot(v,v)*.26; g+=(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)/255.; gl_FragColor=vec4(g,1.); }`, { toneMapped: true });
+  // The picture may be drawn with fewer pixels than the screen has. It is then made bigger here with crisp edges; the browser itself would only blur it.
+  const soft = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false, generateMipmaps: false, internalFormat: 'RGBA8', colorSpace: THREE.SRGBColorSpace }); soft.isXRRenderTarget = true; // (this name makes three.js write the finished screen colours into it)
+  const bigM = pass({ tA: U(soft.texture), px }, `uniform sampler2D tA; uniform vec2 px; varying vec2 u; vec3 t(vec2 p){ return texture2D(tA,p*px).rgb; }
+    void main(){ vec2 s=u/px, c=floor(s-.5)+.5, f=s-c, w0=f*(-.6+f*(1.2-.6*f)), w1=1.+f*f*(-2.4+1.4*f), w2=f*(.6+f*(1.8-1.4*f)), w3=f*f*(-.6+.6*f), w=w1+w2, m=c+w2/w, a=c-1., z=c+2.;
+      vec4 o=vec4(t(m),1.)*w.x*w.y; o+=vec4(t(vec2(m.x,a.y)),1.)*w.x*w0.y; o+=vec4(t(vec2(m.x,z.y)),1.)*w.x*w3.y; o+=vec4(t(vec2(a.x,m.y)),1.)*w0.x*w.y; o+=vec4(t(vec2(z.x,m.y)),1.)*w3.x*w.y;
+      vec3 p=t(c), q=t(c+vec2(1.,0.)), r=t(c+vec2(0.,1.)), v=t(c+1.), lo=min(min(p,q),min(r,v)), hi=max(max(p,q),max(r,v)), d=(hi-lo)*.12+.004; gl_FragColor=vec4(clamp(o.rgb/o.a,lo-d,hi+d),1.); }`);
   const S = new THREE.Vector2();
   return {
     /** 2: everything, 1: without the contact shading, 0: only colour. */
-    level: phone ? 1 : 2, less() { this.level--; }, more() { if (this.level >= (phone ? 1 : 2)) return false; this.level++; return true; }, get target() { return main; },
-    size() { gl.getDrawingBufferSize(S); const w = Math.max(4, S.x), h = Math.max(4, S.y); if (main.width === w && main.height === h) return; main.setSize(w, h); for (const t of ao) t.setSize(w >> 1, h >> 1); glow.forEach((t, i) => t.setSize(Math.max(2, w >> i + 2), Math.max(2, h >> i + 2))); back.forEach((t, i) => t.setSize(Math.max(2, w >> i + 2), Math.max(2, h >> i + 2))); px.value.set(1 / w, 1 / h); },
-    warm(s, c) { this.size(); gl.setRenderTarget(main); gl.compile(s, c); gl.setRenderTarget(null); },
+    level: phone ? 1 : 2, /** how much of the screen's pixels are drawn (1: all) */ scale: 1, less() { this.level--; }, more() { if (this.level >= (phone ? 1 : 2)) return false; this.level++; return true; }, get target() { return main; },
+    size() { gl.getDrawingBufferSize(S); const k = this.scale > .97 ? 1 : this.scale, w = Math.max(4, Math.round(S.x * k)), h = Math.max(4, Math.round(S.y * k)); this.whole = k === 1; if (main.width === w && main.height === h) return; main.setSize(w, h); soft.setSize(w, h); for (const t of ao) t.setSize(w >> 1, h >> 1); glow.forEach((t, i) => t.setSize(Math.max(2, w >> i + 2), Math.max(2, h >> i + 2))); back.forEach((t, i) => t.setSize(Math.max(2, w >> i + 2), Math.max(2, h >> i + 2))); px.value.set(1 / w, 1 / h); },
+    /** Builds every material and draws all of it once, out of sight. `show`: things that are hidden now and will be needed later. */
+    warm(s, c, show = []) {
+      this.size(); const was = show.map(o => o.visible); for (const o of show) o.visible = true; gl.setRenderTarget(main); gl.compile(s, c); gl.shadowMap.needsUpdate = true; gl.render(s, c); show.forEach((o, i) => { o.visible = was[i]; });
+      const e = endM.uniforms; e.tA.value = ao[0].texture; e.tB.value = back[0].texture; run(endM, soft); run(bigM, glow[2]); gl.setRenderTarget(null); gl.shadowMap.needsUpdate = true;
+    },
     render(s, c) {
       this.size(); gl.setRenderTarget(main); gl.render(s, c); const L = this.level;
       if (L > 1) { iP.value.copy(c.projectionMatrixInverse); aoM.uniforms.k.value = .5 * c.projectionMatrix.elements[5]; run(aoM, ao[0]); const b = blurM.uniforms; b.tA.value = ao[0].texture; b.dir.value.set(px.value.x * 2, 0); run(blurM, ao[1]); b.tA.value = ao[1].texture; b.dir.value.set(0, px.value.y * 2); run(blurM, ao[0]); }
       if (L > 0) { let from = main; const d = downM.uniforms; glow.forEach((t, i) => { d.tA.value = from.texture; d.e.value.set(i ? 1 / from.width : 1.5 / from.width, i ? 1 / from.height : 1.5 / from.height); d.first.value = i ? 0 : 1; run(downM, t); from = t; }); const q = upM.uniforms; for (let i = 1; i >= 0; i--) { q.tA.value = from.texture; q.tB.value = glow[i].texture; q.e.value.set(1 / from.width, 1 / from.height); run(upM, back[i]); from = back[i]; } }
-      const e = endM.uniforms; e.tA.value = ao[0].texture; e.tB.value = back[0].texture; e.on.value.set(L > 1 ? 1 : 0, L > 0 ? 1 : 0); run(endM, null);
+      const e = endM.uniforms; e.tA.value = ao[0].texture; e.tB.value = back[0].texture; e.on.value.set(L > 1 ? 1 : 0, L > 0 ? 1 : 0); if (this.whole) run(endM, null); else { run(endM, soft); run(bigM, null); }
     },
   };
 }

@@ -24,7 +24,6 @@ Friends on the same Wi-Fi use the "On your network" address. A firewall may need
 | --- | --- |
 | One hole | Everybody throws from 30 m. The order is drawn by lot (red and blue by turns in team play), and the next throws when the marble has stopped. Then the nearest plays first. Each shot has a 20 second clock. A bar shows the life of every marble, above the marble and in the list. Get in the hole, hit a marble from it, get back in: 10 points, then again. Miss a step and the turn passes. Two in the hole on the opening throw: they throw again. Two in the hole during play: the shooter must knock the other out, or the other player answers. Hits take life by impact speed and by how central they are, from 1 to 20 of 100; at zero a marble shatters and its player is out. First to the target (10 to 500, set with the slider; `GOAL` in `src/rules.js`), or the last marble left, wins. The ground is 36 m wide and 48 m long before the loose sand begins, and every marble stays exactly where it stopped. |
 | Ring | Knock marbles out of the circle. You keep each one and shoot again. Most marbles wins. |
-| Three pits | Get into pits 1, 2, 3, then 2 and 1 again. A pit, or hitting a rival, gives another shot. First to finish wins. |
 
 | Control | Action |
 | --- | --- |
@@ -34,7 +33,7 @@ Friends on the same Wi-Fi use the "On your network" address. A firewall may need
 | Grab anywhere on the screen, pull back in any direction, let go | Aim and power together, like a catapult: the marble flies the opposite way, all 360 degrees. To cancel: go back to the start, let go on **Cancel**, touch with a second finger, or press Esc or the right mouse button. |
 | Hold Space, then let go | Power and flick by keyboard. Esc cancels. |
 | **How to play** | Pictures of the controls. They also open before your first match. |
-| Esc | Pause and rules |
+| Esc | Menu and rules |
 
 When a marble breaks, its player can ask for a fight with whoever went for that marble the most, who is not always the one who broke it. The game keeps count of each player: life taken from the marble, plus 5 for every shot that hit it and 3 for every shot aimed at it, even a miss. The other players vote, and it happens if more vote for than against. It changes nothing in the match. The fight lasts 60 seconds, in the evening light at a place of the map you play on (for example by the fishing boats, or by the school stage), with the other players watching. Whoever has lost more life when the time is up, or runs out first, loses and falls in one of nine ways, picked at random. Knock-downs during the fight depend on the blow.
 
@@ -46,9 +45,11 @@ When a marble breaks, its player can ask for a fight with whoever went for that 
 | Punch, hook, uppercut, kick | F, G, R, T | K, L, I, O |
 | Super kick, when the gold bar is full | E | P |
 
-Three more moves use the same buttons. Kick while you run in from a distance: a flying knee. Hook against somebody who has been blocking for a while: a throw. Start your block just before a strong blow lands: a parry, and the attacker stands open for a moment.
+More moves use the same buttons. Punch while you step back: a slap. Kick while you step back: a leg sweep. Hook while you step in: a headbutt. Kick while you run in from a distance: a flying knee. Hook against somebody who has been blocking for a while: a throw. Start your block just before a strong blow lands: a parry, and the attacker stands open for a moment.
 
-On a phone the same controls are buttons. The blue bar is strength: every move uses some and it comes back. The gold bar fills with every hit given or taken. Hits in quick succession do a little more each time.
+On a phone there is a stick for the left thumb (left and right walk, down ducks) and round buttons for the right one. A game controller works too: stick or cross to walk and aim, A punch and shoot, B kick, X hook, Y uppercut, LB or LT block, RB super, RT throw or swing, Start menu.
+
+The blue bar is strength: every move uses some and it comes back. The gold bar fills with every hit given or taken. Hits in quick succession do a little more each time.
 
 The white line shows only the start of the path, and never reach another marble.
 
@@ -77,7 +78,9 @@ Run `npm install` once, then `npm run build` after each change.
 
 ## Leaving and coming back
 
-**Removing somebody who is offline, and a new host.** Whoever opened the room is the host, also while they are offline in a match. The host can ask to remove a player who is offline: the others who are online vote for 20 seconds, and more than half must say yes. The marble then leaves the match, and that player can join again when it ends. Anybody can ask to be the host: a host who is online answers alone, otherwise the others vote. When nobody else is online, it happens at once. **Pause.** The host stops an online match with the pause button, also in the middle of a fight. Anybody else asks with the same button: the host answers, or the others vote when the host is offline. The same way it goes on again, or by itself after 5 minutes (`halt` in `server.mjs`).
+**Names.** Whoever creates or joins a room must type a name first; the game makes none up. It can still be changed in the room until the match starts.
+
+**Removing somebody who is offline, and a new host.** Whoever opened the room is the host, also while they are offline in a match. The host can ask to remove a player who is offline: the others who are online vote for 20 seconds, and more than half must say yes. The marble then leaves the match, and that player can join again when it ends. Anybody can ask to be the host: a host who is online answers alone, otherwise the others vote. When nobody else is online, it happens at once.
 
 Removing and a new host are in the match menu (`petition` and `counted` in `server.mjs`).
 
@@ -95,7 +98,7 @@ The small stones on the court fly away when a marble hits them, and a big one sl
 
 ## Sound
 
-`src/look.js` is the last step of every picture: soft dark where things touch, a glow round very bright spots, smooth edges, sharpening and colour. It also holds the fine detail of walls, wood, stone and leaves (`grain`, `glowLeaf`). `level` 2 is everything, 1 leaves out the contact shading (phones start here), 0 only smooths and colours; the game steps down by itself when a device is too slow.
+`src/look.js` is the last step of every picture: soft dark where things touch, a glow round very bright spots, smooth edges, sharpening and colour. It also holds the fine detail of walls, wood, stone and leaves (`grain`, `glowLeaf`). `level` 2 is everything, 1 leaves out the contact shading (phones start here), 0 only smooths and colours; the game steps down by itself when a device is too slow. `scale` is the part of the screen's pixels that is really drawn; the rest is filled in with crisp edges. `warm` draws everything once before a match, so that nothing has to be prepared in the middle of a fight.
 
 `src/audio.js` makes every sound. Each place has its own air: palms, koel and a temple bell in the village; waves and gulls on the beach; leaves, children and the school bell at school; glasses, a bus horn and crows at the tea stall; macaws, frogs, far howler monkeys and falling water in the forest. Marbles, sand, stones, wood and clapping are worked out as short knocks and grains (`make()`), not as notes. `AIR` sets how strong the wind and the sea are.
 
@@ -105,7 +108,7 @@ There is a fight only when at least three marbles were in play when one broke (`
 
 A block holds for 3 seconds (`BLOCK` in `src/duel.js`), then it must rest for 3 seconds (`REST`). The Block button shows both.
 
-Twice in each fight, at a random moment and never in the last 10 seconds, both fighters get something to use: marbles, stones, slippers, a coconut or a stick (`ARMS` in `src/duel.js`). Button "Throw" or "Swing", keys Q and U. Each character has one of four special blows for the Super button.
+Twice in each fight, at a random moment and never in the last 10 seconds, both fighters get something to use: marbles, stones, slippers, eggs that break on the face, a coconut or a stick (`ARMS` in `src/duel.js`). Button "Throw" or "Swing", keys Q and U. Each character has one of four special blows for the Super button. There are 13 ways to fall (`FALLS`) and four to get up again (`RISES` in `src/brawler.js`).
 
 ## Going out by mistake
 

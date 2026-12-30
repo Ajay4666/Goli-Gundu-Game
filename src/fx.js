@@ -14,6 +14,6 @@ export function makeFx(scene) {
       for (const f of flash) if (f.m.visible) { f.t += dt; f.m.material.uniforms.t.value = Math.min(1, f.t / f.long); f.m.quaternion.copy(cam.quaternion); if (f.t > f.long) f.m.visible = false; }
       for (const T of trails) { const n = T.pts.length; T.m.visible = n > 2; if (n < 3) continue; const C = new THREE.Color(T.color); for (let i = 0; i < N; i++) { const k = Math.min(i, n - 1), a = T.pts[Math.max(0, k - 1)], b = T.pts[Math.min(n - 1, k + 1)], p = T.pts[k], w = .3 * (1 - k / (n - 1)), l = (1 - k / (n - 1)) ** 1.5 * .8; d.subVectors(a, b); e.subVectors(cam.position, p); s.crossVectors(d, e).normalize().multiplyScalar(w); T.p.set([p.x + s.x, p.y + s.y, p.z + s.z, p.x - s.x, p.y - s.y, p.z - s.z], i * 6); T.c.set([C.r * l, C.g * l, C.b * l, C.r * l, C.g * l, C.b * l], i * 6); } T.m.geometry.attributes.position.needsUpdate = T.m.geometry.attributes.color.needsUpdate = true; }
     },
-    warm(at) { this.hit(at, 1, '#fff'); for (const T of trails) T.m.visible = true; }, clear() { for (const f of flash) f.m.visible = false; for (const T of trails) { T.pts.length = 0; T.m.visible = false; } },
+    all: [...trails, ...flash].map(o => o.m), warm(at) { this.hit(at, 1, '#fff'); for (const T of trails) T.m.visible = true; }, clear() { for (const f of flash) f.m.visible = false; for (const T of trails) { T.pts.length = 0; T.m.visible = false; } },
   };
 }

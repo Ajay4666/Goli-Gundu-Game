@@ -149,3 +149,5 @@ export function ambience(dt, fight = false) {
   if (where === 'beach' && (wave -= dt) <= 0) { wave = rnd(5.5, 8.5); if (!fight) breaker(); }
   if ((next -= dt) > 0) return; next = rnd(9, 20); if (fight) return; if (pour > .1) return; if (wetness > .3) return CALLS.frog(); const L = WHO[where] || WHO.village; CALLS[L[Math.random() * L.length | 0]]();
 }
+export function splat() { if (!C) return; puff(900, .3, .16, { to: 220, q: .8 }); tone(240, .16, .12, { to: 90 }); puff(3200, .08, .06, { type: 'bandpass', t: .01 }); }
+export function boing() { if (!C) return; tone(150, .2, .42, { to: 460, type: 'triangle' }); tone(300, .08, .4, { to: 930, t: .02 }); }

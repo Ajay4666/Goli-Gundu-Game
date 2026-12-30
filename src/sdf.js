@@ -103,13 +103,14 @@ export function buildCreature(spec) {
 
 /** `skin`: fine folds and pores, light that comes through the edge of the shadow, and a little shine that is broken by the pores. */
 export function furMaterial({ glow = '#ffffff', sparkle = 0, rough = .8, size = 1, fur = .35, glsl = '', skin = 0 }) {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: rough, metalness: 0 });
-  m.userData.u = { uGlow: { value: C(glow) }, uFlash: { value: 0 }, uIce: { value: 0 }, uPulse: { value: 1 } };
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: rough, metalness: 0 }), own = {}; let names = '';
+  glsl = glsl.replace(/vec3\((\d\.\d{4}),(\d\.\d{4}),(\d\.\d{4})\)/g, (_, r, g, b) => { const n = 'uOwn' + Object.keys(own).length; own[n] = { value: new THREE.Vector3(+r, +g, +b) }; names += `uniform vec3 ${n};`; return n; }); // the colours of one person are values, not part of the program: so all people share it, and nothing has to be built in the middle of a game
+  m.userData.u = { uGlow: { value: C(glow) }, uFlash: { value: 0 }, uIce: { value: 0 }, uPulse: { value: 1 }, ...own };
   m.userData.patch = u => s => {
     Object.assign(s.uniforms, u);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float glow; varying float vGlow; varying vec3 vBind;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlow=glow; vBind=position;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      varying float vGlow; varying vec3 vBind; uniform vec3 uGlow; uniform float uFlash,uIce,uPulse;
+      varying float vGlow; varying vec3 vBind; uniform vec3 uGlow; uniform float uFlash,uIce,uPulse; ${names}
       float h3(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
       float n3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}`)
       .replace('#include <color_fragment>', `#include <color_fragment>

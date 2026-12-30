@@ -55,7 +55,7 @@ export function makeShatter(scene) {
       parts.forEach((p, i) => { const o = p.m.position, near = Math.hypot(o.x - at.x, o.z - at.z) < 5 && p.still > 0; if (!near) { const w = i * 2.4, d = .5 + Math.random() * 1.7; o.set(at.x + Math.cos(w) * d, 0, at.z + Math.sin(w) * d); p.m.quaternion.random(); } o.y = height(o.x, o.z) + .04; p.from = o.clone(); p.q0 = p.m.quaternion.clone(); p.to = p.centre.clone().applyQuaternion(Q).add(at); p.q1 = Q.clone(); p.late = Math.random() * .4; p.high = .5 + Math.random() * 1.1; p.turn = (Math.random() < .5 ? -1 : 1) * (4 + Math.random() * 6); p.m.visible = true; p.m.scale.setScalar(.001); });
     },
     /** Draw everything once before it is needed, so that the first break does not make the game stop. */
-    warm(at) { for (const p of parts) { p.m.visible = true; p.m.position.copy(at); } },
+    all: parts.map(p => p.m), warm(at) { for (const p of parts) { p.m.visible = true; p.m.position.copy(at); } },
     clear() { left = 0; join = null; for (const p of parts) p.m.visible = false; },
   };
 }
