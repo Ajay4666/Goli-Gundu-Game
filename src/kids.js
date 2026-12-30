@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { pose, jolt } from './brawler.js';
 import { buildCreature, cap, ell } from './sdf.js';
-import { smallHand, skinMaterial, GRIP } from './hand.js';
+import { smallHand, skinMaterial, bow, GOLI } from './hand.js';
 import { damp, dampAng, clamp, lerp, smooth } from './util.js';
 import { height, R } from './physics.js';
 import { makeFace } from './face.js';
@@ -77,7 +77,7 @@ function build(s, G) {
   if (s.girl) put('head', new THREE.Mesh(new THREE.SphereGeometry(.036, 10, 8), std('#b3101c', .5)), 0, 7.57, .635); if (s.flower) for (let i = 0; i < 9; i++) { const a = i / 8 * Math.PI; put('head', new THREE.Mesh(new THREE.SphereGeometry(.085, 8, 6), std('#fffdf4', .7)), Math.cos(a) * .34, 7.5 + Math.sin(a) * .3, -.72); }
   if (s.hair === 'cap') { const m = std(s.capc, .85), dome = new THREE.Mesh(new THREE.SphereGeometry(.7, 24, 12, 0, 6.3, 0, 1.45), m); dome.scale.set(.98, .84, 1.02); put('head', dome, 0, 7.6, -.03); const peak = new THREE.Mesh(new THREE.CylinderGeometry(.46, .46, .05, 24, 1, false, -Math.PI / 2, Math.PI), m); peak.scale.z = 1.05; peak.rotation.x = .14; put('head', peak, 0, 7.66, .48); }
   if (s.band) { const b = new THREE.Mesh(new THREE.TorusGeometry(.635, .055, 8, 32), std(s.band)); b.rotation.x = Math.PI / 2 - .12; put('head', b, 0, 7.72, -.02); }
-  const hands = {}; for (const [n, m] of [['L', -1], ['R', 1]]) { const h = hands[n] = {}; for (const p of n === 'R' ? ['rest', 'hold', 'open', 'fist'] : ['rest', 'fist']) { const o = smallHand(p, smat); o.scale.set(m, 1, 1); o.visible = p === 'rest'; if (m < 0) { o.material = smat.clone(); o.material.onBeforeCompile = smat.onBeforeCompile; o.material.customProgramCacheKey = smat.customProgramCacheKey; } B['hand' + n].add(o); h[p] = o; } }
+  const hands = {}; for (const [n, m] of [['L', -1], ['R', 1]]) { const h = hands[n] = {}; for (const p of n === 'R' ? ['rest', 'bow', 'drawn', 'sprung', 'fist'] : ['rest', 'pinch', 'let', 'fist']) { const o = smallHand(p, smat); o.scale.set(m, 1, 1); o.visible = p === 'rest'; if (m < 0) { o.material = smat.clone(); o.material.onBeforeCompile = smat.onBeforeCompile; o.material.customProgramCacheKey = smat.customProgramCacheKey; } B['hand' + n].add(o); h[p] = o; } }
   g.traverse(o => { if (o.isSkinnedMesh) { o.frustumCulled = false; } }); const mien = makeFace({ put, S, skull, lidM, eyes, lids, brows, smile, shades: dark2 });
   return { g, B, hands, eyes, lids, mien };
 }
@@ -109,8 +109,12 @@ export function makeKid(spec, coarse = 1) {
     /** One frame of the fight, see pose() in brawler.js. */
     fight(f, time, dt) { st.act = 'fight'; swell(dt); st.up = 1; to.x = f.x; to.z = f.z; to.face = f.face; const b = st.body; if (b?.slid) { g.position.x += b.slid[0]; g.position.z += b.slid[1]; } pose(body, f, time, dt); if (f.m === 'hurt') mien.mood('hurt', .35); else if (f.fall && f.u > .5) mien.mood('dizzy', .5); mien.tick(time, dt, B.head); }, hurt(move, from, k) { spring += 3 * k; if (st.body) jolt(st.body, move, from, k); }, get chin() { return (6.35 + size * .55) * Z; }, headAt(v) { return B.head.getWorldPosition(v); }, limbAt(n, v) { return B[n].getWorldPosition(v); },
     cheer() { st.joy = 2; mien.mood('laugh', 2.4); }, sulk() { st.sad = 1.8; mien.mood(Math.random() < .5 ? 'sulk' : 'cry', 2.2); }, flick() { st.flick = 0; }, sit(x, z) { calm(); to.x = x; to.z = z; to.face = null; if (st.first) this.jump(); }, jump() { g.position.set(to.x, height(to.x, to.z), to.z); st.first = false; },
-    /** Squat behind a marble with the right hand on it. */
+    /** Squat behind a marble: the right hand stands on its thumb with the finger drawn, the left hand pinches the marble to its tip. */
     shootFrom(b, ang, pull) { calm(); const f = Math.PI - ang, s = Math.sin(f) * Z, c = Math.cos(f) * Z; to.x = b.x - (AT.x * c + AT.z * s); to.z = b.z - (-AT.x * s + AT.z * c); to.face = f; st.pull = pull; },
+    /** Where the marble is held, in the world; null when it is not in the hands. */
+    holds(v) { if (st.act || st.aim * (1 - st.up) < .6) return null; g.updateMatrixWorld(); return g.localToWorld(v.copy(bow(st.pull > .35 ? 1 : 0, 1).marble).add(AT)); },
+    /** How big it is there. */
+    goli: GOLI * Z,
     /** Height of the top of the head, for the name. */
     get top() { return g.position.y + (lerp(5.35, 8.6, st.up) + (size - 1) * 1.5) * Z; }, get near() { return Math.hypot(to.x - g.position.x, to.z - g.position.z) < .12 && st.up < .2 && st.aim > .85; },
     tick(time, dt, look) {
@@ -127,11 +131,11 @@ export function makeKid(spec, coarse = 1) {
       for (const [n, e] of [['L', 1], ['R', -1]]) { const w = st.ph + (e > 0 ? 0 : Math.PI), lift = Math.max(0, Math.cos(w)) * .55 * stride; foot.set(e * lerp(.66, .36, up), lift, lerp(aim ? lerp(.3, e > 0 ? .55 : .1, aim) : .3, Math.sin(w) * .95 * stride, up)); T.copy(foot).setY(foot.y + .35); pole.set(e * lerp(.42, .04, up), lerp(.25, 0, up), 1); reach(g, B['leg' + n], B['shin' + n], B['foot' + n], T, pole); q.setFromEuler(E1.set(lift * .7, e * lerp(.35, .06, up), 0)); face(g, B['foot' + n], q); }
       // arms
       const s = joy * up; for (const [n, e] of [['L', 1], ['R', -1]]) {
-        const w = st.ph + (e > 0 ? Math.PI : 0), own = n === 'R' ? aim : 0; T.set(e * .72, 2.12, 1.55).lerp(HR.set(e * 1.12, 3.6 + Math.abs(Math.sin(w)) * .12 * stride, Math.sin(w) * .85 * stride + .1), up); if (s) T.lerp(HR.set(e * (1.25 + Math.sin(time * 13) * .15), 7.9, .5), s);
+        const w = st.ph + (e > 0 ? Math.PI : 0), own = aim, bowed = own && bow(st.pull > .35 ? 1 : 0, 1); T.set(e * .72, 2.12, 1.55).lerp(HR.set(e * 1.12, 3.6 + Math.abs(Math.sin(w)) * .12 * stride, Math.sin(w) * .85 * stride + .1), up); if (s) T.lerp(HR.set(e * (1.25 + Math.sin(time * 13) * .15), 7.9, .5), s);
         if (act === 'angry') T.lerp(HR.set(e * 1.3, 5.3 + Math.sin(time * 24 + e) * .35, 1.15), up);
-        if (own) T.lerp(HR.set(AT.x - GRIP[0], R / Z - GRIP[1] - .02, AT.z - GRIP[2] - st.pull * .1 + snap * .12), own); pole.set(e * (.7 + own * .5), own ? .15 : -.3, -1 + own * .5); reach(g, B['arm' + n], B['fore' + n], B['hand' + n], T, pole); q.copy(DROOP).slerp(HANG[n], up); if (s) q.slerp(UPR, s); if (own) q.slerp(FLAT, own); face(g, B['hand' + n], q);
+        if (own) { HR.copy(n === 'R' ? bowed.right : bowed.left).add(AT); if (n === 'L') { const go = smooth(0, .12, st.flick) * (1 - smooth(.6, 1, st.flick)); HR.x += go * .24; HR.y += go * .05; HR.z -= go * .26; } T.lerp(HR, own); } pole.set(e * (.7 + own * .5), own ? .15 : -.3, -1 + own * .5); reach(g, B['arm' + n], B['fore' + n], B['hand' + n], T, pole); q.copy(DROOP).slerp(HANG[n], up); if (s) q.slerp(UPR, s); if (own) q.slerp(n === 'R' ? bowed.rightTurn : bowed.leftTurn, own); face(g, B['hand' + n], q);
       }
-      const h = hands.R, held = aim > .5 ? (st.flick < .6 ? 'open' : 'hold') : 'rest'; for (const n in h) h[n].visible = n === held;
+      const held = aim > .5 ? { R: st.flick < .6 ? 'sprung' : st.pull > .35 ? 'drawn' : 'bow', L: st.flick < .6 ? 'let' : 'pinch' } : { R: 'rest', L: 'rest' }; for (const s of ['R', 'L']) for (const n in hands[s]) hands[s][n].visible = n === held[s];
       // head and eyes follow the marble
       const an = Math.atan2(look.x - P.x, look.z - P.z) - g.rotation.y, want = Math.atan2(Math.sin(an), Math.cos(an)), dist = Math.hypot(look.x - P.x, look.z - P.z), eyeY = lerp(4.1, 7.3, up) * Z, tilt = clamp(Math.atan2(eyeY - .3, Math.max(1.5, dist)), 0, .75); st.y = dampAng(st.y, clamp(walk ? want * .3 : want, -1.15, 1.15), 5, dt); st.x = damp(st.x, st.sad ? .65 : joy ? -.15 : tilt * .8, 6, dt); B.head.rotation.set(st.x - lean, st.y * .78, Math.sin(time * .5 + st.seed) * .03);
       for (const o of eyes) o.rotation.set(clamp(tilt * .3, 0, .25), clamp((want - st.y) * .5, -.4, .4), 0); if ((st.blink -= dt) < -.13) st.blink = 1.6 + Math.random() * 3.4; const shut = st.blink < 0 ? 1 : joy ? .22 : st.sad ? .35 : 0; for (const o of lids) o.rotation.x = lerp(-.72, .55, shut); mien.tick(time, dt, B.head);

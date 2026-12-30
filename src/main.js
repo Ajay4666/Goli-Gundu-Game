@@ -46,8 +46,8 @@ function film(on) { if (on === filmed) return; filmed = on; world.leaves(!on); r
 function resize() { const w = innerWidth, h = innerHeight; if (!w || !h) return; const pr = Math.min(devicePixelRatio, 1.75) * scaleDown; gl.setPixelRatio(filmed ? Math.min(pr, Math.sqrt(8e5 / (w * h))) : pr); gl.setSize(w, h, false); cam.aspect = w / h; cam.fov = w < h ? 66 : 50; cam.updateProjectionMatrix(); }
 addEventListener('resize', resize); resize();
 let world, stand, sand, kids = [], hand; // kids: the people, by character number, made when they are needed
-const meshes = new Map(), line = ribbon(24), shine = holeGlow(scene); // line: where the marble will go; shine: the light round the hole to play for
-scene.add(line);
+const meshes = new Map(), line = ribbon(24), rim = ribbon(48), shine = holeGlow(scene); // line: where the marble will go; rim: the white circle round the hole to play for; shine: the light in it
+scene.add(line, rim); Object.assign(rim.material, { polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -40 }); rim.material.color.setScalar(1.7); /* brighter than white: it shines a little by itself */ // from far away the sand must not cut through it
 /** A flat strip on the sand with a soft dark edge, so that it can be seen on bright and dark ground. */
 function ribbon(n) {
   const g = new THREE.BufferGeometry(), idx = []; for (let k = 0; k < 2; k++) for (let i = 0; i < n; i++) { const a = (k * (n + 1) + i) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
@@ -115,11 +115,18 @@ function sync(list) {
 }
 const Q = new THREE.Quaternion(), AX = v3(0, 0, 0);
 function pose(b, dx = 0, dz = 0) {
-  const m = meshes.get(b.id), y = height(b.x, b.z), d = Math.hypot(dx, dz); m.position.set(b.x, y + R - .015 + (b.h || 0), b.z); if (d > 1e-6) m.quaternion.premultiply(Q.setFromAxisAngle(AX.set(dz / d, 0, -dx / d), d / R));
+  const m = meshes.get(b.id), y = height(b.x, b.z), d = Math.hypot(dx, dz); m.position.set(b.x, y + R - .015 + (b.h || 0), b.z); m.scale.setScalar(1); if (d > 1e-6) m.quaternion.premultiply(Q.setFromAxisAngle(AX.set(dz / d, 0, -dx / d), d / R));
+  if (lift && lift.id === b.id) { const q = clamp(lift.t / lift.T); m.position.x += lift.v.x * (1 - q); m.position.z += lift.v.z * (1 - q); m.position.y += lift.v.y * (1 - q * q); m.scale.setScalar(lerp(lift.k, 1, q)); if (q >= 1) lift = null; }
   under(m);
 }
+let lift = null, inHand = null, grab = 0; const HELD = v3(0, 0, 0); // lift: the marble has just left the fingers, higher than the ground; inHand: the marble somebody holds now
+/** The marble goes from the ground into the hands, in a moment; `at` is where they hold it, null puts it back. */
+function take(b, at, dt, r = R) {
+  if (inHand && (!at || inHand !== b)) { if (meshes.has(inHand.id) && !lift) pose(inHand); inHand = null; grab = 0; } if (!at || !meshes.has(b.id)) return;
+  inHand = b; grab = Math.min(1, grab + dt * 5); const m = meshes.get(b.id); m.position.set(b.x, height(b.x, b.z) + R - .015, b.z).lerp(at, smooth(0, 1, grab)); m.scale.setScalar(lerp(1, r / R, smooth(0, 1, grab))); under(m);
+}
 /** The light that falls through the glass, on the side away from the sun. */
-function under(m) { const g = m.userData.glow, k = R / SUN.y, gx = m.position.x - SUN.x * k, gz = m.position.z - SUN.z * k; g.position.set(gx, height(gx, gz) + .015, gz); g.rotation.y = SUN0 - Math.atan2(SUN.z, SUN.x); }
+function under(m) { const g = m.userData.glow, k = R / SUN.y, gx = m.position.x - SUN.x * k, gz = m.position.z - SUN.z * k; g.position.set(gx, height(gx, gz) + .015, gz); g.scale.setScalar(m.scale.x); g.rotation.y = SUN0 - Math.atan2(SUN.z, SUN.x); }
 
 // ---------- the match ----------
 let G = null, mode = 'load', ang = 0, pow = 0, wait = 0, plan = null, el = 0, acc = 0, flick = 9, lastRoll = null, shots = 0, held = 0; // mode: load | title | aim | think | roll | rest | over
@@ -167,10 +174,10 @@ const viewer = () => (vs() === 'ai' && mine(G, 0)) || (room && mine(G, me)) || m
 function nearest(b) { const c = G.balls.filter(q => q.p < 0); if (Math.hypot(b.x, b.z) > RING + 1.5 || !c.length) return { x: 0, z: 0 }; return c.reduce((p, q) => Math.hypot(q.x - b.x, q.z - b.z) < Math.hypot(p.x - b.x, p.z - b.z) ? q : p); }
 function shoot() {
   if (room && !isAI() && !shotsIn.length) { if (!net.send({ t: 'shoot', a: ang, p: pow, e: el, seq })) { cancel(); return toast('No connection', 'Trying to reach the server', 'hit'); } } waited = 0;
-  setSky(G.sky); const b = mine(G); aimedAt(G, ang); launch(b, ang, pow, el, lob()); b.rest = false; if (isAI()) { kids[cur().char]?.flick(); kids[cur().char]?.mood('focus', .8); } else jolt = calm ? 0 : pow * .25; mode = 'roll'; acc = 0; flick = 0; lastRoll = null; shots++; snd.flick(pow); puff(b.x, b.z, b.vx, b.vz, 10 + pow * 26); line.visible = false; $('#pad').hidden = true; $('#hint').textContent = '';
+  setSky(G.sky); const b = mine(G); aimedAt(G, ang); launch(b, ang, pow, el, lob()); b.rest = false; if (inHand === b && meshes.has(b.id)) { const p = meshes.get(b.id).position; const up = p.y - height(b.x, b.z) - R + .015; lift = { id: b.id, t: 0, T: Math.sqrt(2 * Math.max(.1, up) / 21), k: meshes.get(b.id).scale.x, v: v3(p.x - b.x, up, p.z - b.z) }; /* it falls as every thing falls */ } inHand = null; grab = 0; if (isAI()) { kids[cur().char]?.flick(); kids[cur().char]?.mood('focus', .8); } else jolt = calm ? 0 : pow * .25; mode = 'roll'; acc = 0; flick = 0; lastRoll = null; shots++; snd.flick(pow); puff(b.x, b.z, b.vx, b.vz, 10 + pow * 26); line.visible = false; $('#pad').hidden = true; $('#hint').textContent = '';
 }
 function rolled(dt) {
-  acc = Math.min(acc + dt, .06); let busy = true, top = 0; for (const b of G.balls) { b.px = b.x; b.pz = b.z; }
+  if (lift) lift.t += dt; acc = Math.min(acc + dt, .06); let busy = true, top = 0; for (const b of G.balls) { b.px = b.x; b.pz = b.z; }
   while (acc >= 1 / 120 && busy) {
     acc -= 1 / 120; busy = step(G.balls, 1 / 120, (a, b, v, c) => { snd.clack(v); if (v > 2) puff((a.x + b.x) / 2, (a.z + b.z) / 2, 0, 0, 4); const first = touched(G, a, b), hit = damage(G, a, b, v, c); if (hit) struck(hit, a, b, v); else if (first && G.kind === 'pits') toast('Hit!', `${whose(G.struck)} marble. Extra shot.`, 'hit'); else if (v > 6) impact((a.x + b.x) / 2, height(a.x, a.z) + R, (a.z + b.z) / 2, clamp((v - 4) / 16), b.look, 5); }, G.stones, touch3);
     for (const b of crossed(G)) { snd.good(); pop(b, '+1'); draw(); }
@@ -470,24 +477,21 @@ async function online() { // offer rooms only when a game server is there
 let turned = 0; const MARK = .8, goal = v3(0, 0, 0), aimAt = v3(0, 0, 0), watch = v3(0, 0, 0), M = new THREE.Matrix4(); let time = 0;
 const UP = v3(0, 0, 1), DIR = v3(0, 0, 0);
 function aimHelp(b) { // one short line in front of the marble, never as far as another marble: judging the rest is the game
-  const p = pow > .05 ? pow : .6, all = trace([b], 0, ang, p, el, lob()).dots.map(([x, z, h]) => [x, height(x, z) + .05 + (h || 0), z]), near = Math.min(...G.balls.map(o => o === b || o.dead ? 99 : Math.hypot(o.x - b.x, o.z - b.z)));
+  const p = pow > .05 ? pow : .6, all = trace([b], 0, ang, p, el, lob()).dots.map(([x, z, h]) => [x, height(x, z) + .05 + (h || 0), z]), near = Math.min(...G.balls.map(o => { const x = o.x - b.x, z = o.z - b.z, on = x * Math.sin(ang) - z * Math.cos(ang); return o === b || o.dead || on < 0 || Math.abs(x * Math.cos(ang) + z * Math.sin(ang)) > .7 ? 99 : on; })); // the first marble in the way
   const at = [0]; for (let i = 1; i < all.length; i++) at.push(at[i - 1] + Math.hypot(all[i][0] - all[i - 1][0], all[i][1] - all[i - 1][1], all[i][2] - all[i - 1][2]));
-  const end = Math.min(at.at(-1) || 0, Math.max(.55, at.at(-1) * .12), lob() ? 1.6 : Math.min(MARK + .4, near * .25 + .4)), from = R + .08, pts = []; line.visible = end > from + .05; if (!line.visible) return;
+  const whole = at.at(-1) || 0, close = near < 3, from = close ? R + .08 : Math.min(.8, whole * .4), end = Math.min(whole, close ? Math.max(.55, near * .5) : from + Math.min(clamp(whole * .12, 1, lob() ? 1.6 : 1.4), near - 1.3)), pts = []; line.material.depthTest = !close; /* it begins in front of the hands, so that they do not hide it; beside a marble there is no room for that, and it is drawn over them */ line.visible = end > from + .05; if (!line.visible) return;
   const sx = Math.cos(ang), sz = Math.sin(ang); let k = 1;
-  for (let i = 0; i <= 24; i++) { const t = i / 24, d = lerp(from, end, t); while (k < all.length - 1 && at[k] < d) k++; const a = all[k - 1], c = all[k], q = clamp((d - at[k - 1]) / (at[k] - at[k - 1] || 1)), x = lerp(a[0], c[0], q), y = lerp(a[1], c[1], q), z = lerp(a[2], c[2], q); pts.push([x, y, z, sx, sz, .0028 * Math.hypot(x - eye.x, y - eye.y, z - eye.z), smooth(0, .06, t) * .95 * (1 - t) ** 1.3]); }
+  for (let i = 0; i <= 24; i++) { const t = i / 24, d = lerp(from, end, t); while (k < all.length - 1 && at[k] < d) k++; const a = all[k - 1], c = all[k], q = clamp((d - at[k - 1]) / (at[k] - at[k - 1] || 1)), x = lerp(a[0], c[0], q), y = lerp(a[1], c[1], q), z = lerp(a[2], c[2], q); pts.push([x, y, z, sx, sz, .0036 * Math.hypot(x - eye.x, y - eye.y, z - eye.z), smooth(0, .06, t) * (1 - t) ** .7]); }
   line.userData.draw(pts);
 }
-/** The sun goes on with every shot (so that everybody in a room sees the same), and a little while a player is aiming. It never quite reaches the end of its way. */
-let day = 0, dayN = -1, dayT = 0; const DAY = 32;
-function sunMove(dt) {
-  const n = G?.omen?.n ?? 0; if (!G) day = dayT = 0; else if (dayN < 0) { day = n; dayT = 0; } else if (n !== dayN) dayT = 0; dayN = G ? n : -1;
-  if (G && !paused) { dayT += dt; day = damp(day, n + Math.min(1, dayT / 14), .5, dt); } world.sunAt(1 - Math.exp(-day / DAY)); for (const m of meshes.values()) if (m.visible) under(m);
-}
-const holeAt = [0, 0, 0]; // where the hole to play for is in the picture: x, y, size
-/** A glowing ring round the hole to reach, brightest while it is your turn. Nothing stands in front of the hole; only when it is outside the picture a small word at the edge tells the side. */
+/** The sun goes as slowly as the real one: 15 degrees in an hour, from one side to the other in ten hours. */
+let day = 0; const DAY = 36000;
+function sunMove(dt) { if (!G) day = 0; else if (!paused) day += dt; if (mode !== 'aim') world.sunAt(Math.min(1, day / DAY)); /* while you aim nothing on the ground moves */ for (const m of meshes.values()) if (m.visible) under(m); }
+let rimOf = ''; const holeAt = [0, 0, 0]; // where the hole to play for is in the picture: x, y, size
+/** A thin white circle round the hole to reach while it is your turn, and light in the hole, only for the player who shoots and only while they pull. Nothing stands in front of the hole; only when it is outside the picture a small word at the edge tells the side. */
 function markHole() {
-  const t = !G || G.over || G.kind === 'ring' || mode === 'roll' || mode === 'rest' || mode === 'fight' || G.stage === 'hit' ? null : G.kind === 'hole' ? HOLE : PITS[target(G)], sp = $('#spot'); holeAt[2] = 0; { const on = G && !G.over && G.kind !== 'ring' && mode !== 'fight' && mode !== 'over' ? G.kind === 'hole' ? HOLE : PITS[target(G)] : null; shine.show(on, world.place, mode === 'aim' && G?.stage !== 'hit' ? 1 : G?.stage === 'hit' ? .45 : .8, on ? Math.hypot(on.x - eye.x, on.z - eye.z, eye.y) : 0, calm ? 0 : time); } if (!t) return void (sp.hidden = true);
-  const far = Math.hypot(t.x - eye.x, t.z - eye.z, eye.y);
+  const t = !G || G.over || G.kind === 'ring' || mode === 'roll' || mode === 'rest' || mode === 'fight' || G.stage === 'hit' ? null : G.kind === 'hole' ? HOLE : PITS[target(G)], sp = $('#spot'); rim.visible = !!t && mode === 'aim'; holeAt[2] = 0; { const on = G && !G.over && G.kind !== 'ring' && mode !== 'fight' && mode !== 'over' ? G.kind === 'hole' ? HOLE : PITS[target(G)] : null; shine.show(on, mode === 'aim' && !paused && pow > .02 && pulling() && G.stage !== 'hit', on ? Math.hypot(on.x - eye.x, on.z - eye.z, eye.y) : 0, calm ? 0 : time); } if (!t) return void (sp.hidden = true);
+  const far = Math.hypot(t.x - eye.x, t.z - eye.z, eye.y), w = Math.round(clamp(far * .0027, .013, .055) * 200) / 200, flat = Math.round(clamp(far * .11 - .6, 0, 2.4) * 5) / 5, way = Math.round(Math.atan2(eye.z - t.z, eye.x - t.x) * 8) / 8, /* seen from far away the front and the back of the circle get wider, or they would be thinner than a pixel */ key = [t.x, t.z, w, flat, way].join(); if (key !== rimOf) { rimOf = key; rim.userData.draw(Array.from({ length: 49 }, (_, i) => { const a = i / 48 * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), v = w * (1 + flat * Math.abs(Math.cos(a - way))), r = (t.r || .66) + .1 + v, x = t.x + c * r, z = t.z + s * r; return [x, height(x, z) + .02 + w, z, c, s, v, .95]; })); }
   proj.set(t.x, height(t.x, t.z), t.z).applyMatrix4(cam.matrixWorldInverse); const ahead = proj.z < 0, right = proj.x > 0, p = ahead && screen(t, .1), inside = p && p[0] > 0 && p[0] < innerWidth; if (inside) { holeAt[0] = p[0]; holeAt[1] = p[1]; holeAt[2] = (t.r || .66) / far * innerHeight / (2 * Math.tan(cam.fov * Math.PI / 360)); }
   sp.hidden = !!inside || mode !== 'aim'; if (!sp.hidden) { const n = right ? 'r' : 'l'; if (sp.className !== n) { sp.className = n; sp.textContent = right ? 'Hole ›' : '‹ Hole'; } }
 }
@@ -517,7 +521,7 @@ function camera(dt) {
     else if (mode === 'roll' || mode === 'rest') { // stay where you squat and turn your head after the marble
       lastRoll ||= [goal.x, goal.z]; goal.set(lastRoll[0], 2.9, lastRoll[1]); aimAt.set(b.x, .2 + (b.h || 0) * .8, b.z); k = 6; }
     else if (mode === 'over') { goal.set(0, 3.8, 11); aimAt.set(0, 3.6, -5); k = 3; }
-    else { goal.set(b.x - s * 4.9 + c * .75, 2.75 + pow * .3, b.z - c * 4.9 - s * .75); aimAt.set(b.x + s * 4.6, .95, b.z + c * 4.6); k = 12; }
+    else { goal.set(b.x - s * 4.9 - c * .7, 3.15 + pow * .3, b.z - c * 4.9 + s * .7); /* a little from the left: the hold is seen from its side, and the line runs free on the right of it */ aimAt.set(b.x + s * 4.6, .95, b.z + c * 4.6); k = 12; }
     goal.y = Math.max(goal.y, height(goal.x, goal.z) + .6);
   }
   const far = G && brawl?.step !== 'due' && (mode === 'roll' || mode === 'rest' || mode === 'think') ? Math.hypot(aimAt.x - eye.x, aimAt.z - eye.z) : 0, wideFov = cam.aspect < 1 ? 66 : 50, fov = far > 9 ? Math.max(24, wideFov * 9 / far) : wideFov; cam.fov = dt < 0 ? fov : damp(cam.fov, fov, 4, dt); cam.updateProjectionMatrix();
@@ -525,11 +529,11 @@ function camera(dt) {
   cam.position.copy(eye); cam.lookAt(look); if (jolt > 0) { const j = jolt * jolt; cam.rotateZ(Math.sin(time * 90) * .02 * j); cam.position.y += Math.sin(time * 120) * .09 * j; cam.position.x += Math.cos(time * 105) * .07 * j; } cam.updateMatrixWorld();
 }
 function showHand(b, dt) {
-  if (isAI() && (mode === 'think' || mode === 'roll' || mode === 'rest')) { if (mode === 'think') kids[cur().char]?.shootFrom(b, ang, pow); hand.visible = false; return; }
-  flick += dt; if (mode === 'aim' || mode === 'think') { hand.visible = !isAI() && eye.distanceToSquared(goal) < 1.7; /* not while the camera is still on its way: you would look into your own sleeve */ hand.position.set(b.x, height(b.x, b.z) + R - .015, b.z); hand.rotation.y = Math.PI - ang; hand.userData.pull(pow); }
-  else if (mode === 'roll') { const t = flick / .5; hand.userData.pull(t < .16 ? lerp(pow, -.9, t / .16) : lerp(-.9, 0, smooth(.4, 1, t))); if (t > 1) { hand.position.y += dt * 5; hand.translateZ(-dt * 9); if (t > 2) hand.visible = false; } }
+  if (isAI() && (mode === 'think' || mode === 'roll' || mode === 'rest')) { if (mode === 'think') { const k = kids[cur().char]; k?.shootFrom(b, ang, pow); take(b, k?.g.visible && k.near ? k.holds(HELD) : null, dt, k?.goli); } hand.visible = false; return; }
+  flick += dt; if (mode === 'aim' || mode === 'think') { hand.visible = !isAI() && eye.distanceToSquared(goal) < 1.7; /* not while the camera is still on its way: you would look into your own sleeve */ hand.position.set(b.x, height(b.x, b.z), b.z); hand.rotation.y = Math.PI - ang; hand.userData.pull(pow); hand.updateMatrixWorld(); take(b, hand.visible ? hand.localToWorld(HELD.copy(hand.userData.marble)) : null, dt, hand.userData.goli); }
+  else if (mode === 'roll') { const t = flick / .5; hand.userData.pull(pow, t < .12 ? t / .12 : 1 + smooth(.12, .7, t)); if (t > 1) { hand.position.y += dt * 5; hand.translateZ(-dt * 9); if (t > 2) hand.visible = false; } }
 }
-function pad() { const e = $('#pad'); e.hidden = false; $('#deg').textContent = Math.round(el * 57.3) + '°'; const d = pow * PULL(); $('#knob').style.transform = `translateY(${d}px)`; $('#track i').style.height = d + 44 + 'px'; $('#pct').textContent = pow > .05 ? `${Math.round(pow * 100)}%` : 'Power'; { const on = pulling(), c = $('#bCancel'); c.hidden = !on; c.classList.toggle('hot', !!drag?.off); if (on && drag && pow <= .05) $('#pct').textContent = 'No shot'; } $('#say').textContent = pow > .05 ? 'Let go to shoot' : drag ? 'Let go to cancel' : touch ? 'Pull down' : 'Pull down or hold Space'; e.classList.toggle('demo', shots < 2 && !drag && pow < .02); e.classList.toggle('known', shots > 1 && pow <= .05 && !drag); }
+function pad() { const e = $('#pad'); e.hidden = false; $('#deg').textContent = Math.round(el * 57.3) + '°'; const d = pow * PULL(); $('#knob').style.transform = `translateY(${d}px)`; $('#track i').style.height = d + 44 + 'px'; $('#pct').textContent = pow > .05 ? `${Math.round(pow * 100)}%` : 'Power'; { const on = pulling(), c = $('#bCancel'); c.hidden = !on; c.classList.toggle('hot', !!drag?.off); if (on && drag && pow <= .05) $('#pct').textContent = '0% Cancel'; } $('#say').textContent = pow > .05 ? 'Let go to shoot' : drag ? 'Let go to cancel' : touch ? 'Pull down' : 'Pull down or hold Space'; e.classList.toggle('demo', shots < 2 && !drag && pow < .02); e.classList.toggle('known', shots > 1 && pow <= .05 && !drag); }
 const there = () => { const k = kids[cur().char]; if (!k?.g.visible || k.near) return true; if (wait > -2.5) return false; k.jump(); return true; }; // the other player has walked up to the marble
 function catchUp() { const m = shotsIn.at(-1); shotsIn.length = 0; load(m.after); seq = m.seq; sync(G.balls); G.players.forEach((_, i) => wear(i)); if (G.pend != null && ruleIn?.from === seq) return judged(); G.over ? over() : turn(); } // this window was asleep
 function tick(real, gone = real) {

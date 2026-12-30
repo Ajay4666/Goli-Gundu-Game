@@ -25,7 +25,7 @@ function drawLots(players) {
 }
 // ---------- the weather ----------
 /** wind, clouds, rain (all 0..1), for how many shots, and how full the holes get. */
-const SKIES = { sun: [.3, .12, 0, 4, 9], wind: [.95, .3, 0, 1, 1], cloud: [.4, .78, 0, 1, 2], drizzle: [.35, .78, .35, 2, 4, .25], rain: [.55, .95, .72, 3, 5, .5], storm: [1, 1, 1, 2, 4, .75], clear: [.25, .32, 0, 3, 5] };
+const SKIES = { sun: [.3, .12, 0, 4, 9], wind: [.95, .3, 0, 1, 1], cloud: [.4, .78, 0, 1, 2], drizzle: [.35, .78, .35, 6, 9, .25], rain: [.55, .95, .72, 9, 13, .5], storm: [1, 1, 1, 7, 10, .75], clear: [.25, .32, 0, 3, 5] };
 const round = v => Math.round(v * 100) / 100;
 export function sky(k, dir, was) { const [wind, cloud, rain, a, b, full = 0] = SKIES[k]; return { k, wind, cloud, rain, full, left: a + (Math.random() * (b - a + 1) | 0), dir: round(dir), wet: rain ? Math.max(.35, was?.wet || 0) : was?.wet || 0, water: was?.water || 0, bow: k === 'clear' && was?.rain > 0 }; }
 /** What may happen in a match: one strong wind, or none; one rain, or none. The number is the shot after which it comes, 0: it does not. */
@@ -36,7 +36,7 @@ function weather(G) {
   let s = G.sky; const o = G.omen; if (!s || !o) return; o.n++; const next = k => { s = G.sky = sky(k, s.dir + (Math.random() - .5) * 1.6, s); };
   if (--s.left <= 0 && s.k !== 'sun') { const r = Math.random(); next(s.rain ? 'clear' : s.k === 'cloud' ? (r < .35 ? 'drizzle' : r < .8 ? 'rain' : 'storm') : 'sun'); }
   else if (s.k === 'sun' && o.wind && o.n >= o.wind) { o.wind = 0; next('wind'); } else if (s.k === 'sun' && o.rain && o.n >= o.rain) { o.rain = 0; next('cloud'); }
-  if (s.rain) { s.wet = round(Math.min(1, s.wet + s.rain * .5)); s.water = round(Math.min(Math.max(s.full, s.water), s.water + s.rain * .22)); } else { s.wet = round(Math.max(0, s.wet - .12)); s.water = round(Math.max(0, s.water - .07)); }
+  if (s.rain) { s.wet = round(Math.min(1, s.wet + s.rain * .5)); s.water = round(Math.min(Math.max(s.full, s.water), s.water + s.rain * .22)); } else { s.wet = round(Math.max(0, s.wet - .05)); s.water = round(Math.max(0, s.water - .03)); }
 }
 export function newGame(kind, players, goal = 50, map = 'village') {
   const G = { map, teams: players.some(p => p.team != null), kind, players: players.map(p => ({ ...p, score: 0, life: 100, out: false })), balls: [], stones: scatter(kind, map), sky: sky('sun', Math.random() * 6.28), omen: omen(), turn: 0, hits: [], gained: 0, over: false, goal };

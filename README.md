@@ -81,9 +81,11 @@ A player who leaves an online match, or closes the browser, keeps the place for 
 
 ## Sun, weather, stones and damage
 
-The sun goes from left to right during a match, a little with every shot, and all shadows turn with it (`sunWay` in `src/marble.js`, `DAY` in `src/main.js`: a smaller number is faster). `src/glow.js` is the light round the hole.
+The sun moves as slowly as the real one, 15 degrees in an hour, and all shadows turn with it (`sunWay` in `src/marble.js`, `DAY` in `src/main.js`: seconds from one side to the other). Trees move in the wind, but their shadows lie still. `src/glow.js` is the shade inside the hole, and the shine of the white circle round it while a player pulls for a shot.
 
-Most of the time the sun shines and the air is almost still. A match has one strong wind or none (`WINDY`), and one rain or none (`RAINY`, both in `src/rules.js`). Clouds come before the rain. It fills the hole up to 25% (light rain), 50% (rain) or 75% (storm); water slows marbles in the hole, and wet sand lets them roll a little further. The weather is part of the match, so everybody in a room has the same. To see rain at once in a match against the computer, open the address with `#rain` at the end.
+The hands (`src/hand.js`, `bow()`) shoot the way goli is played: the thumb of the right hand stands on the ground, the middle finger is drawn back like a bow string, the marble lies on the inside of its tip, and the left hand pinches both together with thumb and forefinger, pulls them back and lets go. The hold leans to the side, so that the aim line stays free.
+
+Most of the time the sun shines and the air is almost still. A match has one strong wind or none (`WINDY`), and one rain or none (`RAINY`, both in `src/rules.js`). Clouds come before the rain. It lasts 6 to 13 shots, and the water in the hole takes about 8 to 25 shots to go away. It fills the hole up to 25% (light rain), 50% (rain) or 75% (storm); water slows marbles in the hole, and wet sand lets them roll a little further. The weather is part of the match, so everybody in a room has the same. To see rain at once in a match against the computer, open the address with `#rain` at the end.
 
 The small stones on the court fly away when a marble hits them, and a big one slows or turns the marble. A hit takes 1 to 20 life (`WORST` in `src/rules.js`): 20 for one right in the middle at full speed (`FULL`), less when it is slower, comes from far away or hits the side. Only a hit from the hole does damage. Every turn starts with the aim at the target, but only 85 to 100% right: up to 9 degrees to one side (`astray` in `src/main.js`).
 
