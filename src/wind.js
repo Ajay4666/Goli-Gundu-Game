@@ -18,3 +18,5 @@ export function bend(s, kind) {
     vec3 o=vec3(uWd.x,-.22*a,uWd.y)*a*k*${kind === 3 ? '1.5' : '1.25'}+vec3(sin(uWt*4.7+w.x*1.9+w.y*1.3),.8*sin(uWt*5.9+w.z*2.1+w.x),cos(uWt*5.2+w.z*1.7+w.y))*k*(.025+.13*a);
     mvPosition.xyz+=(viewMatrix*vec4(o,0.)).xyz; gl_Position=projectionMatrix*mvPosition; }`);
 }
+/** Where the game is played, from the throwing line to the hole and some way round, no tree, house or cloud throws a shadow: 0 there, 1 far from it. */
+export const LANE = 'float lane(vec2 p){ return smoothstep(8.,12.,length(vec2(p.x,p.y-clamp(p.y,-9.,14.)))); }';

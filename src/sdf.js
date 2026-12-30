@@ -101,7 +101,8 @@ export function buildCreature(spec) {
   return root;
 }
 
-export function furMaterial({ glow = '#ffffff', sparkle = 0, rough = .8, size = 1, fur = .35, glsl = '' }) {
+/** `skin`: fine folds and pores, light that comes through the edge of the shadow, and a little shine that is broken by the pores. */
+export function furMaterial({ glow = '#ffffff', sparkle = 0, rough = .8, size = 1, fur = .35, glsl = '', skin = 0 }) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: rough, metalness: 0 });
   m.userData.u = { uGlow: { value: C(glow) }, uFlash: { value: 0 }, uIce: { value: 0 }, uPulse: { value: 1 } };
   m.userData.patch = u => s => {
@@ -116,13 +117,18 @@ export function furMaterial({ glow = '#ffffff', sparkle = 0, rough = .8, size = 
       ${glsl}
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.55,.85,1.),uIce*.75);`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-      normal=normalize(normal+(vec3(fa,fb,1.-(fa+fb)*.5)-.5)*${fur.toFixed(2)});`)
+      normal=normalize(normal+(vec3(fa,fb,1.-(fa+fb)*.5)-.5)*${fur.toFixed(2)});
+      ${skin ? 'float pk=1.-smoothstep(5.,11.,length(vViewPosition)); if(pk>0.){ float p0=fb; normal=normalize(normal+vec3(fa-.5,fb-.5,0.)*.10*pk); diffuseColor.rgb*=1.+((fb-.5)*.10+(fa-.5)*.08)*pk; roughnessFactor=clamp(roughnessFactor-.06+(p0-.5)*.18,.3,1.); }' : ''}`)
+      .replace('#include <lights_fragment_end>', skin ? `#include <lights_fragment_end>
+      #if NUM_DIR_LIGHTS > 0
+      { float nl=dot(normal,directionalLights[0].direction); reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.,.44,.28)*directionalLights[0].color*RECIPROCAL_PI*.20*smoothstep(-.45,.05,nl)*smoothstep(.55,.0,nl); }
+      #endif` : '#include <lights_fragment_end>')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       float rim=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
       vec3 sc=vBind*${(9 / size).toFixed(2)}; vec3 ci=floor(sc); float hs=h3(ci); vec3 so=vec3(h3(ci+3.),h3(ci+5.),h3(ci+9.))*.6+.2; float sp=smoothstep(.16,.02,length(fract(sc)-so))*step(.72,hs)*${sparkle.toFixed(2)};
       totalEmissiveRadiance+=uGlow*(vGlow*1.6*uPulse+sp*1.8+rim*${sparkle ? '.28' : '.05'})+vec3(1.,.35,.25)*uFlash+vec3(.1,.3,.4)*uIce;`);
   };
   m.onBeforeCompile = m.userData.patch(m.userData.u);
-  m.customProgramCacheKey = () => `fur${size}${sparkle}${fur}${glsl}`;
+  m.customProgramCacheKey = () => `fur${size}${sparkle}${fur}${skin}${glsl}`;
   return m;
 }

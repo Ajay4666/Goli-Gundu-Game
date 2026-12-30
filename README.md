@@ -77,11 +77,15 @@ Run `npm install` once, then `npm run build` after each change.
 
 ## Leaving and coming back
 
+**Removing somebody who is offline, and a new host.** Whoever opened the room is the host, also while they are offline in a match. The host can ask to remove a player who is offline: the others who are online vote for 20 seconds, and more than half must say yes. The marble then leaves the match, and that player can join again when it ends. Anybody can ask to be the host: a host who is online answers alone, otherwise the others vote. When nobody else is online, it happens at once. **Pause.** The host stops an online match with the pause button, also in the middle of a fight. Anybody else asks with the same button: the host answers, or the others vote when the host is offline. The same way it goes on again, or by itself after 5 minutes (`halt` in `server.mjs`).
+
+Removing and a new host are in the match menu (`petition` and `counted` in `server.mjs`).
+
 A player who leaves an online match, or closes the browser, keeps the place for as long as the match goes on. The computer shoots for them. To come back: press "Go back in" on the home screen, or type the room code with the same name as before (this also works from another phone). If everybody is away for two minutes the room closes.
 
 ## Sun, weather, stones and damage
 
-The sun moves as slowly as the real one, 15 degrees in an hour, and all shadows turn with it (`sunWay` in `src/marble.js`, `DAY` in `src/main.js`: seconds from one side to the other). Trees move in the wind, but their shadows lie still. `src/glow.js` is the shade inside the hole, and the shine of the white circle round it while a player pulls for a shot.
+The sun moves as slowly as the real one, 15 degrees in an hour, and all shadows turn with it (`sunWay` in `src/marble.js`, `DAY` in `src/main.js`: seconds from one side to the other). Trees move in the wind, but their shadows lie still. Between the throwing line and the hole nothing but marbles, hands and players throws a shadow (`LANE` in `src/wind.js`). Big things around the court are cut into slices (`carve` in `src/world.js`), so that what is behind the eye is not drawn; when the computer is too slow the game first drops the contact shading, then pixels, and brings them back when there is time. `src/glow.js` is the shade inside the hole, and the shine of the white circle round it while a player pulls for a shot.
 
 The hands (`src/hand.js`, `bow()`) shoot the way goli is played: the thumb of the right hand stands on the ground, the middle finger is drawn back like a bow string, the marble lies on the inside of its tip, and the left hand pinches both together with thumb and forefinger, pulls them back and lets go. The hold leans to the side, so that the aim line stays free.
 
@@ -97,7 +101,9 @@ The small stones on the court fly away when a marble hits them, and a big one sl
 
 ## Winning a fight
 
-There is a fight only when at least three marbles were in play when one broke (`FIGHTERS` in `src/rules.js`). If the owner of the broken marble wins, it comes together again in the same place with 20 life (`BACK`) and shoots at once; then the interrupted player goes on. If the other one wins, that marble gets 10 more life (`BONUS`). A draw changes nothing.
+There is a fight only when at least three marbles were in play when one broke (`FIGHTERS` in `src/rules.js`). If the owner of the broken marble wins, it comes together again in the same place with 25 life (`BACK`) and shoots at once; then the interrupted player goes on. If the other one wins, that marble gets 15 more life (`BONUS`). A draw changes nothing. Who broke the marble shoots again in any case. Everybody has only one fight for their marble in a match: who loses it is out, and a marble that came back and breaks again is out too, without a fight. Who is out does not vote and is no opponent any more, but watches until the match ends.
+
+A block holds for 3 seconds (`BLOCK` in `src/duel.js`), then it must rest for 3 seconds (`REST`). The Block button shows both.
 
 Twice in each fight, at a random moment and never in the last 10 seconds, both fighters get something to use: marbles, stones, slippers, a coconut or a stick (`ARMS` in `src/duel.js`). Button "Throw" or "Swing", keys Q and U. Each character has one of four special blows for the Super button.
 

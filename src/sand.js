@@ -2,7 +2,7 @@
 // and the ground reads it back as grooves and small ridges.
 import * as THREE from 'three';
 import { height } from './physics.js';
-import { AIR, PARS } from './wind.js';
+import { AIR, LANE, PARS } from './wind.js';
 import { noise } from './look.js';
 const SIZE = 52, PX = 2560;
 
@@ -24,7 +24,11 @@ export class Sand {
         gl_FragColor=vec4(h,0.,0.,1.); }`,
     });
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), null); this.quad.frustumCulled = false; this.scene.add(this.quad); this.mats = [mat(true), mat(false)];
-    this.mesh = new THREE.Mesh(this.geometry(), this.material()); this.mesh.receiveShadow = true; this.mesh.renderOrder = 1; /* after everything that hides it */ this.clear();
+    const whole = this.geometry(), skin = this.material(), N = Math.round(Math.sqrt(whole.attributes.position.count)), all = whole.index.array, T = 4; this.whole = whole; this.mesh = new THREE.Group();
+    for (let a = 0; a < T; a++) for (let b = 0; b < T; b++) { // 16 tiles over the same points: only those in sight are drawn
+      const at = i => Math.round(i * (N - 1) / T), id = []; for (let j = at(a); j < at(a + 1); j++) for (let i = at(b); i < at(b + 1); i++) { const q = (j * (N - 1) + i) * 6; for (let k = 0; k < 6; k++) id.push(all[q + k]); }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', whole.attributes.position); g.setIndex(id); g.boundingSphere = new THREE.Sphere(); const o = new THREE.Mesh(g, skin); o.receiveShadow = true; o.renderOrder = 1; /* after everything that hides it */ o.matrixAutoUpdate = false; this.mesh.add(o);
+    } this.mesh.updateMatrixWorld = () => {}; this.clear();
   }
   tint(name) { const [a, b, c, n, sea] = TINTS[name] || TINTS.village, u = this.tints; u.uA.value.set(a); u.uB.value.set(b); u.uF.value.set(c); u.uN.value.set(n, sea); }
   press(x0, z0, x1, z1, w, d) { this.queue.push([x0, z0, x1, z1, w, d]); }
@@ -40,14 +44,14 @@ export class Sand {
     for (let j = 0; j < N - 1; j++) for (let i = 0; i < N - 1; i++) { const q = j * N + i; idx.push(q, q + N, q + 1, q + 1, q + N, q + N + 1); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(idx); return g;
   }
-  shape() { const g = this.mesh.geometry, p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, height(p.getX(i), p.getZ(i))); p.needsUpdate = true; g.computeVertexNormals(); g.computeBoundingSphere(); }
+  shape() { const g = this.whole, p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, height(p.getX(i), p.getZ(i))); p.needsUpdate = true; g.computeVertexNormals(); const B = new THREE.Box3(), v = new THREE.Vector3(); for (const o of this.mesh.children) { B.makeEmpty(); for (const i of o.geometry.index.array) B.expandByPoint(v.fromBufferAttribute(p, i)); B.getBoundingSphere(o.geometry.boundingSphere); o.geometry.setAttribute('normal', g.attributes.normal); } }
   material() {
     const m = new THREE.MeshLambertMaterial({ color: '#ffffff' });
     m.onBeforeCompile = s => {
       Object.assign(s.uniforms, this.tints, AIR); s.uniforms.tH = { value: this.rt.texture }; [s.uniforms.tN, s.uniforms.tG] = noise().map(value => ({ value }));
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=(modelMatrix*vec4(position,1.)).xyz;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-        varying vec3 vW; ${PARS} uniform sampler2D tH, tN, tG; uniform vec3 uA, uB, uF; uniform vec2 uN;
+        varying vec3 vW; ${PARS} ${LANE} uniform sampler2D tH, tN, tG; uniform vec3 uA, uB, uF; uniform vec2 uN;
         float tr(vec2 p){vec2 u=vec2(p.x,-p.y)/${SIZE}.+.5; vec2 e=smoothstep(vec2(.5),vec2(.47),abs(u-.5)); return texture2D(tH,u).r*e.x*e.y;}
         /* a small stone pressed into the ground: xy how it leans, z how much of it is here, w its colour */
         vec4 grit(vec2 q,float many){ vec2 c=floor(q), f=fract(q)-.5; vec4 h=fract(sin(vec4(dot(c,vec2(12.99,78.23)),dot(c,vec2(39.3,11.1)),dot(c,vec2(73.1,52.2)),dot(c,vec2(26.7,93.7))))*43758.5); if(h.x>many) return vec4(0.,0.,0.,h.w); f-=(h.yz-.5)*.52; f*=mat2(1.,h.w*.5,-h.w*.5,1.25); float r=.07+.15*h.w*h.w, d=length(f)/r; return vec4(f/r*min(1.,d)*smoothstep(1.15,.9,d),1.-smoothstep(.86,1.04,d),h.w)+vec4(0.,0.,-.6*smoothstep(1.5,1.,length(f+vec2(-.035,-.014))/r)*step(1.04,d),0.); }
@@ -57,15 +61,15 @@ export class Sand {
         float big=texture2D(tN,P*.01625).r, mid=texture2D(tN,P*.1125+.3).r; vec3 col=mix(uA,uB,smoothstep(.25,.75,big*.6+mid*.4)); if(uN.x>0.) col=mix(col,uF*(.7+.6*mid),uN.x*smoothstep(.40,.62,big*.55+mid*.45+.16*smoothstep(26.,60.,length(P))-.16)*smoothstep(24.,34.,length(P)));
         vec4 g=texture2D(tN,P*.2265); col*=1.+(g.g-.5)*.42*near_; col=mix(col,vec3(.93,.80,.62),g.b*.3*near_); col=mix(col,vec3(.22,.12,.07),g.a*.55*near_);
         vec4 st1=vec4(0.), st2=vec4(0.); if(dist_<26.){ float n2=1.-smoothstep(4.,15.,dist_), keep=smoothstep(-.02,0.,T)*step(-.1,vW.y); vec4 f=texture2D(tN,vec2(P.x*.8-P.y*.6,P.x*.6+P.y*.8)*.93); col*=1.+((f.g-.5)*.34+(f.r-.5)*.30)*n2; col=mix(col,vec3(.96,.86,.70),f.b*.35*n2); col=mix(col,vec3(.20,.12,.08),f.a*.5*n2);
-          float fr=(1.-smoothstep(16.,26.,dist_))*keep; st1=grit(P*2.6+.3,.16+.2*mid)*fr; st2=grit(P*6.1,.34*mid+.08)*fr*(1.-smoothstep(7.,15.,dist_)); for(int i=0;i<2;i++){ vec4 q=i==0?st1:st2; col=mix(col,mix(uA*.55,mix(vec3(.42,.38,.35),uB,.35),fract(q.w*7.3))*(.75+.5*f.g),max(q.z,0.)*.85); col*=1.+min(q.z,0.)*.75; } }
+          float fr=(1.-smoothstep(16.,26.,dist_))*keep; st1=grit(P*2.6+.3,.16+.2*mid)*fr; if(dist_<15.) st2=grit(P*6.1,.34*mid+.08)*fr*(1.-smoothstep(7.,15.,dist_)); for(int i=0;i<2;i++){ vec4 q=i==0?st1:st2; col=mix(col,mix(uA*.55,mix(vec3(.42,.38,.35),uB,.35),fract(q.w*7.3))*(.75+.5*f.g),max(q.z,0.)*.85); col*=1.+min(q.z,0.)*.75; } }
         col*=1.+clamp(T*7.,-.42,.2); float pit=smoothstep(-.06,-.34,vW.y)*step(length(P),14.); col*=1.-pit*.45; if(uN.y>0.){ float wet=smoothstep(-.18,-.62,vW.y)*step(P.y,-26.); col*=mix(vec3(1.),vec3(.52,.50,.50),wet); }
-        { vec2 W=P*.0052-uWd*uWp*.00012; col*=1.-(.10+.30*uCloud)*(1.-uCloud*.75)*smoothstep(.50,.66,texture2D(tN,W).r); } // shadows of the clouds creep over the ground, too slowly to see
+        { vec2 W=P*.0052-uWd*uWp*.00012; col*=1.-lane(P)*(.10+.30*uCloud)*(1.-uCloud*.75)*smoothstep(.50,.66,texture2D(tN,W).r); } // shadows of the clouds creep over the ground, too slowly to see
         if(uSnd>.01){ vec2 a=vec2(dot(P,uWd),dot(P,vec2(-uWd.y,uWd.x))); float s1=texture2D(tN,vec2(a.x*.028-uWp*.21,a.y*.17+.02*sin(a.x*.5))).r, s2=texture2D(tN,vec2(a.x*.016-uWp*.13,a.y*.07+.4)).r; col=mix(col,uB*1.16,.72*uSnd*smoothstep(.24,.42,s1*s2)*(1.-pit)); } // sand running over the sand
         float pud=0.; if(uWet>.01){ float low=texture2D(tN,P*.047+.21).r; pud=smoothstep(.39,.31,low)*smoothstep(.35,.95,uWet)*(1.-smoothstep(30.,60.,length(P)))*(1.-pit)*(1.-clamp(T*9.,0.,1.)); col*=mix(1.,.56,clamp(uWet*(1.15-.35*mid),0.,1.)); col=mix(col,col*vec3(.70,.66,.62),pud); } diffuseColor.rgb=col;`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         vec2 s1=texture2D(tG,P*.2125).rg-.5, s2=texture2D(tG,P*1.3+.37).rg-.5;
         if(dist_<60.){ float e=.018; vec2 g3=s1*0.596+s2*1.459; if(dist_<34.) g3+=vec2(tr(P+vec2(e,0.))-T,tr(P+vec2(0.,e))-T)/e*(1.-smoothstep(26.,34.,dist_));
-        g3+=texture2D(tG,P*4.3+.11).rg*.7*(1.-smoothstep(3.,11.,dist_))-.35*(1.-smoothstep(3.,11.,dist_)); g3-=(st1.xy+st2.xy)*.95; g3*=(1.-smoothstep(25.,60.,dist_))*(1.-.9*pud); if(uRain>.02&&dist_<22.) g3+=(rings(P*2.3)+rings(P*3.1+.4))*.5*pud*uRain; normal=normalize(normal-(viewMatrix*vec4(g3.x,0.,g3.y,0.)).xyz*1.1); }`)
+        if(dist_<11.) g3+=(texture2D(tG,P*4.3+.11).rg*.7-.35)*(1.-smoothstep(3.,11.,dist_)); g3-=(st1.xy+st2.xy)*.95; g3*=(1.-smoothstep(25.,60.,dist_))*(1.-.9*pud); if(uRain>.02&&dist_<22.) g3+=(rings(P*2.3)+rings(P*3.1+.4))*.5*pud*uRain; normal=normalize(normal-(viewMatrix*vec4(g3.x,0.,g3.y,0.)).xyz*1.1); }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         if(uWet>.01){ vec3 Vw=normalize(cameraPosition-vW), Nw=normalize((vec4(normal,0.)*viewMatrix).xyz); float F=.03+.97*pow(1.-clamp(dot(Vw,Nw),0.,1.),5.); totalEmissiveRadiance+=uShine*(uWet*.13*F+pud*(.035+.62*F)); }`);
     };

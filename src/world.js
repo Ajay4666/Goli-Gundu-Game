@@ -8,7 +8,7 @@ import { beach } from './beach.js';
 import { school } from './school.js';
 import { tea } from './tea.js';
 import { amazon } from './amazon.js';
-import { bend } from './wind.js';
+import { bend, LANE } from './wind.js';
 import { grain, glowLeaf } from './look.js';
 const r = rng(4417), rnd = (a, b) => a + r() * (b - a);
 const std = (color, { roughness, metalness, ...o } = {}) => new THREE.MeshLambertMaterial({ color, ...o }); // dull things: the cheaper light looks the same
@@ -131,7 +131,8 @@ const CUT = { value: new THREE.Vector4() }, open = s => { s.uniforms.uCut = CUT;
 export const onCourt = (x, z) => Math.abs(x) < 18.5 && z > -25.5 && z < 23.5;
 function litter(scene, grass = true) { // pebbles, dry leaves and grass, kept off the court
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), s = new THREE.Vector3(), c = new THREE.Color();
-  const put = (geo, mat, n, r0, r1, f) => { const I = new THREE.InstancedMesh(geo, mat, n); for (let i = 0; i < n; i++) { const a = rnd(0, 6.283), d = r0 + (r1 - r0) * r() ** 1.6, x = Math.cos(a) * d, z = Math.sin(a) * d; f(x, z); I.setMatrixAt(i, m.compose(p, q, s)); I.setColorAt(i, c); } I.castShadow = r0 < 20; I.receiveShadow = true; I.frustumCulled = false; scene.add(I); }; // the far grass throws no shadow
+  const put = (geo, mat, n, r0, r1, f) => { const N = cuts(n * (geo.index || geo.attributes.position).count / 3), slices = Array.from({ length: N }, () => []); for (let i = 0; i < n; i++) { const a = rnd(0, 6.283), d = r0 + (r1 - r0) * r() ** 1.6, x = Math.cos(a) * d, z = Math.sin(a) * d; f(x, z); if (s.x > .01) slices[slice(x, z, N)].push([m.compose(p, q, s).clone(), c.clone()]); }
+    for (const l of slices) if (l.length) { const I = new THREE.InstancedMesh(geo, mat, l.length); l.forEach(([m, c], i) => { I.setMatrixAt(i, m); I.setColorAt(i, c); }); I.castShadow = r0 < 20; I.receiveShadow = true; I.computeBoundingSphere(); I.boundingSphere.radius += 1; scene.add(I); } }; // the far grass throws no shadow
   const pebble = new THREE.IcosahedronGeometry(1, 1); pebble.deleteAttribute('uv');
   put(mergeVertices(pebble), std('#fff'), 460, 9.5, 46, (x, z) => { const k = onCourt(x, z) ? .0001 : rnd(.05, .2) * (r() < .06 ? 3 : 1); p.set(x, height(x, z) + k * .2, z); s.set(k, k * .65, k * rnd(.7, 1.2)); q.setFromEuler(e.set(0, rnd(0, 6), 0)); c.setHSL(rnd(.04, .09), rnd(.1, .35), rnd(.25, .55)); });
   const L = soup(), w = new THREE.Color('#fff'); L.tri([-.32, 0, 0], [0, .06, .11], [.32, .02, 0], [0, 1, 0], w); L.tri([-.32, 0, 0], [.32, .02, 0], [0, .06, -.11], [0, 1, 0], w);
@@ -144,6 +145,18 @@ function litter(scene, grass = true) { // pebbles, dry leaves and grass, kept of
   put(W.done(), std('#fff', { vertexColors: true, side: THREE.DoubleSide, userData: { sway: 1 } }), 230 * more, 24.5, 80, (x, z) => { p.set(x, height(x, z) - .01, z); const k = onCourt(x, z) || (Math.abs(x) < 7 && z > 0 && z < 32) ? .001 : rnd(.8, 1.9); s.setScalar(k); q.setFromEuler(e.set(0, rnd(0, 6), 0)); c.setHSL(rnd(.14, .3), .2, rnd(.7, .95)); });
 }
 
+/** Big things all around are cut like a cake into slices, so that what is behind the eye is not drawn. Small ones stay in one piece: every piece costs the processor something. */
+const slice = (x, z, n = 8) => Math.floor((Math.atan2(z, x) / 6.2832 + .5) * (n - .001)), cuts = tris => tris > 18000 ? 8 : tris > 5000 ? 4 : 1;
+/** The triangles of a big piece, slice by slice. */
+function carve(g) {
+  const P = g.attributes.position, n = P.count / 3, N = cuts(n); if (N < 2) return [g]; const to = Array.from({ length: N }, () => []); for (let t = 0; t < n; t++) { const i = t * 3; to[slice(P.getX(i) + P.getX(i + 1) + P.getX(i + 2), P.getZ(i) + P.getZ(i + 1) + P.getZ(i + 2), N)].push(t); }
+  return to.filter(l => l.length).map(l => { const o = new THREE.BufferGeometry(); for (const [k, a] of Object.entries(g.attributes)) { const w = a.itemSize * 3, v = new Float32Array(l.length * w); l.forEach((t, i) => v.set(a.array.subarray(t * w, t * w + w), i * w)); o.setAttribute(k, new THREE.BufferAttribute(v, a.itemSize)); } return o; });
+}
+const depths = new Map(); function shade(o) {
+  const m = o.material; if (!depths.has(m)) { const d = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); depths.set(m, d);
+    d.onBeforeCompile = s => { s.uniforms.uSun = { value: SUN }; s.vertexShader = 'varying vec2 vS; uniform vec3 uSun;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n{ vec3 w=(mvPosition.xyz-viewMatrix[3].xyz)*mat3(viewMatrix); vS=w.xz-uSun.xz/uSun.y*w.y; }'); /* where its shadow meets the ground */ s.fragmentShader = 'varying vec2 vS; ' + LANE + '\n' + s.fragmentShader.replace('void main() {', 'void main() { if(lane(vS)<=fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))))) discard;'); }; d.customProgramCacheKey = () => 'lane'; }
+  o.customDepthMaterial = depths.get(m);
+}
 /** Houses, pots and walls stand still: join them into a few big pieces, so that each frame has far less to send. */
 function weld(scene) {
   const sets = new Map(); scene.updateMatrixWorld(true);
@@ -156,8 +169,9 @@ function weld(scene) {
       if (o.matrixWorld.determinant() < 0) for (const a of Object.values(g.attributes)) for (let i = 0; i < n; i += 3) for (let k = 0; k < a.itemSize; k++) { const p = (i + 1) * a.itemSize + k, q = p + a.itemSize, v = a.array[p]; a.array[p] = a.array[q]; a.array[q] = v; }
       for (let i = 0; i < n; i++) { col[i * 3] = c.r * (old ? old.getX(i) : 1); col[i * 3 + 1] = c.g * (old ? old.getY(i) : 1); col[i * 3 + 2] = c.b * (old ? old.getZ(i) : 1); }
       for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k); if (!g.attributes.normal) g.computeVertexNormals(); if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2), 2)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.morphAttributes = {}; return g;
-    }), whole = mergeGeometries(parts); if (!whole) continue; const all = mergeVertices(whole, 1e-3); // corners that are the same are sent once
-    const m = list[0].material.clone(); m.color.set('#fff'); m.vertexColors = true; if (m.userData.sway === 3) m.userData.sway = 2; /* far palms, joined with others: the middle is not known any more */ const w = new THREE.Mesh(all, m); w.castShadow = list[0].castShadow; w.receiveShadow = list[0].receiveShadow; if (list[0].customDepthMaterial) w.customDepthMaterial = list[0].customDepthMaterial; list.forEach(o => o.removeFromParent()); scene.add(w);
+    }), whole = mergeGeometries(parts); if (!whole) continue;
+    const m = list[0].material.clone(); m.color.set('#fff'); m.vertexColors = true; if (m.userData.sway === 3) m.userData.sway = 2; /* far palms, joined with others: the middle is not known any more */ list.forEach(o => o.removeFromParent());
+    for (const part of carve(whole)) { const w = new THREE.Mesh(mergeVertices(part, 1e-3), m); /* corners that are the same are sent once */ w.castShadow = list[0].castShadow; w.receiveShadow = list[0].receiveShadow; scene.add(w); }
   }
 }
 export function buildWorld(scene) {
@@ -193,8 +207,8 @@ export function buildWorld(scene) {
     if (!PLACES[name]) name = 'village'; if (now?.name === name) return; D = HERE[name] || USUAL; mood(); if (now) now.g.visible = false; if (made[name]) { now = made[name]; now.g.visible = true; return; }
     const g = new THREE.Group(), root = new THREE.Group(), alive = new THREE.Group(), p = { root, alive, sway: [], ticks: [] }; p.plant = (...a) => { const o = palm(...a), top = o.userData.top; top.removeFromParent(); top.position.add(o.position); root.add(o); alive.add(top); p.sway.push(top); }; // the trunk stands still, only the crown moves
     g.add(root, alive); scene.add(g); PLACES[name](p); weld(root); root.updateMatrixWorld(true); root.updateMatrixWorld = () => {}; // houses, stones and grass never move
-    const under = o => { for (; o; o = o.parent) if (o === root) return true; return false; }; g.traverse(o => { const m = o.material; if (!m?.isMeshLambertMaterial) return; const k = m.userData.sway; if (!k) { const still = under(o); m.onBeforeCompile = s => { open(s); grain(s, still); }; m.customProgramCacheKey = () => 'grain' + still; return; } m.onBeforeCompile = s => { open(s); bend(s, k); if (k < 4) glowLeaf(s); }; m.customProgramCacheKey = () => 'sway' + k; if (o.castShadow && !o.isInstancedMesh) { const d = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); o.customDepthMaterial = d; } }); /* the leaves move in the wind, but their shadows lie still: a trembling ground disturbs the aim */ const leafy = []; g.traverse(o => { if (o.isMesh && o.castShadow && (o.material.alphaTest > 0 || o.material.side === THREE.DoubleSide)) leafy.push(o); });
-    g.updateMatrixWorld(true); for (const t of p.sway) t.traverse(o => { if (!o.isMesh || !o.castShadow) return; const at = o.matrixWorld.clone(); o.onBeforeShadow = (r, o, c, sc) => o.modelViewMatrix.multiplyMatrices(sc.matrixWorldInverse, at); }); // palm crowns too: they sway, their shadows stay
+    const under = o => { for (; o; o = o.parent) if (o === root) return true; return false; }; g.traverse(o => { const m = o.material; if (!m?.isMeshLambertMaterial) return; const k = m.userData.sway; if (!k) { const still = under(o); m.onBeforeCompile = s => { open(s); grain(s, still); }; m.customProgramCacheKey = () => 'grain' + still; return; } m.onBeforeCompile = s => { open(s); bend(s, k); if (k < 4) glowLeaf(s); }; m.customProgramCacheKey = () => 'sway' + k; }); /* the leaves move in the wind, but their shadows lie still: a trembling ground disturbs the aim */ const leafy = []; g.traverse(o => { if (o.isMesh && o.castShadow && (o.material.alphaTest > 0 || o.material.side === THREE.DoubleSide)) leafy.push(o); });
+    g.traverse(o => { if (o.isMesh && o.castShadow && !Array.isArray(o.material)) shade(o); }); g.updateMatrixWorld(true); for (const t of p.sway) t.traverse(o => { if (!o.isMesh || !o.castShadow) return; const at = o.matrixWorld.clone(); o.onBeforeShadow = (r, o, c, sc) => o.modelViewMatrix.multiplyMatrices(sc.matrixWorldInverse, at); }); // palm crowns too: they sway, their shadows stay
     now = made[name] = { name, g: sleepy(g), leafy, ...p };
   }
   return { weather, show, get place() { return now?.name; }, leaves(on) { for (const o of now.leafy) o.castShadow = on; }, sunAt(u) { sunWay(u); aim(); }, mood(v) { mood(v); for (const f of now.ticks) f.dusk?.(v); }, follow, cut(p, r) { CUT.value.set(p?.x || 0, p?.y || 0, p?.z || 0, p ? r : 0); }, tick(t, v = .15, d = null) { now.sway.forEach((p, i) => { const k = .015 + v * .05; p.rotation.order = 'ZXY'; p.rotation.z = Math.sin(t * .8 + i) * k - (d ? d.x : 0) * v * .16; p.rotation.x = Math.cos(t * .6 + i * 2) * k + (d ? d.y : 0) * v * .16; }); for (const f of now.ticks) f(t); } };

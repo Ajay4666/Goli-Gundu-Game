@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 const NEAR = `uniform highp sampler2D tD; uniform mat4 iP; varying vec2 u; float dep(vec2 p){ return texture2D(tD,p).x; } vec3 at(vec2 p,float d){ vec4 q=iP*vec4(vec3(p,d)*2.-1.,1.); return q.xyz/q.w; } `;
 export function makeLook(gl, phone) {
-  const can = gl.extensions.has('EXT_color_buffer_float') || gl.extensions.has('EXT_color_buffer_half_float'); if (!can) return { level: 0, less() {}, size() {}, render: (s, c) => gl.render(s, c), warm: (s, c) => gl.compile(s, c) };
+  const can = gl.extensions.has('EXT_color_buffer_float') || gl.extensions.has('EXT_color_buffer_half_float'); if (!can) return { level: 0, less() {}, more() { return false; }, size() {}, render: (s, c) => gl.render(s, c), warm: (s, c) => gl.compile(s, c) };
   const half = { type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: false }, main = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 0 }); main.depthTexture = new THREE.DepthTexture(4, 4, THREE.UnsignedIntType);
   const ao = [0, 1].map(() => new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false, format: THREE.RGFormat, type: THREE.HalfFloatType })), glow = [0, 1, 2].map(() => new THREE.WebGLRenderTarget(4, 4, half)), back = [0, 1].map(() => new THREE.WebGLRenderTarget(4, 4, half));
   const scene = new THREE.Scene(), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 2, 0, 0, 2], 2)); const tri = new THREE.Mesh(g, null); tri.frustumCulled = false; scene.add(tri);
@@ -12,9 +12,9 @@ export function makeLook(gl, phone) {
   const aoM = pass({ tD, iP, px, k: U(1) }, NEAR + `uniform vec2 px; uniform float k; void main(){ float d=dep(u); if(d>=1.){ gl_FragColor=vec4(1.,999.,0.,1.); return; } vec3 p=at(u,d); float z=-p.z; if(z>95.){ gl_FragColor=vec4(1.,z,0.,1.); return; }
     vec2 e=px*2.; vec3 r=at(u+vec2(e.x,0.),dep(u+vec2(e.x,0.)))-p, l=p-at(u-vec2(e.x,0.),dep(u-vec2(e.x,0.))), t=at(u+vec2(0.,e.y),dep(u+vec2(0.,e.y)))-p, b=p-at(u-vec2(0.,e.y),dep(u-vec2(0.,e.y))); vec3 n=normalize(cross(abs(r.z)<abs(l.z)?r:l,abs(t.z)<abs(b.z)?t:b));
     float R=clamp(z*.075,.45,3.2), s=R*k/z, a=6.2832*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))), sum=0.;
-    for(int i=0;i<8;i++){ float f=(float(i)+.5)/8.; vec2 o=vec2(cos(a),sin(a))*f*s; o.x*=px.x/px.y; a+=2.39996; vec2 q=u+o; vec3 v=at(q,dep(q))-p; float vv=dot(v,v); sum+=max(0.,dot(v,n)-.012*z-.01)/(vv+.02*R)*smoothstep(R*R*1.6,R*R*.2,vv); }
-    gl_FragColor=vec4(mix(clamp(1.-sum*R*.234,.0,1.),1.,smoothstep(50.,95.,z)),z,0.,1.); }`);
-  const blurM = pass({ tA: U(null), dir: U(new THREE.Vector2()) }, 'uniform sampler2D tA; uniform vec2 dir; varying vec2 u; void main(){ vec2 c=texture2D(tA,u).rg; float s=c.r, w=1.; for(int i=-3;i<=3;i++){ if(i==0) continue; vec2 q=texture2D(tA,u+dir*float(i)).rg; float k=exp(-float(i*i)*.12)*max(0.,1.-abs(q.g-c.g)/(.05*c.g+.05)); s+=q.r*k; w+=k; } gl_FragColor=vec4(s/w,c.g,0.,1.); }');
+    for(int i=0;i<6;i++){ float f=(float(i)+.5)/6.; vec2 o=vec2(cos(a),sin(a))*f*s; o.x*=px.x/px.y; a+=2.39996; vec2 q=u+o; vec3 v=at(q,dep(q))-p; float vv=dot(v,v); sum+=max(0.,dot(v,n)-.012*z-.01)/(vv+.02*R)*smoothstep(R*R*1.6,R*R*.2,vv); }
+    gl_FragColor=vec4(mix(clamp(1.-sum*R*.312,.0,1.),1.,smoothstep(50.,95.,z)),z,0.,1.); }`);
+  const blurM = pass({ tA: U(null), dir: U(new THREE.Vector2()) }, 'uniform sampler2D tA; uniform vec2 dir; varying vec2 u; void main(){ vec2 c=texture2D(tA,u).rg; float s=c.r, w=1.; for(int i=-2;i<=2;i++){ if(i==0) continue; vec2 q=texture2D(tA,u+dir*float(i)*1.4).rg; float k=exp(-float(i*i)*.24)*max(0.,1.-abs(q.g-c.g)/(.05*c.g+.05)); s+=q.r*k; w+=k; } gl_FragColor=vec4(s/w,c.g,0.,1.); }');
   const downM = pass({ tA: U(null), e: U(new THREE.Vector2()), first: U(0) }, 'uniform sampler2D tA; uniform vec2 e; uniform float first; varying vec2 u; vec3 s(vec2 o){ vec3 c=min(texture2D(tA,u+o*e).rgb,vec3(24.)); if(first>.5){ float l=max(c.r,max(c.g,c.b)); c*=smoothstep(1.05,2.6,l)/(1.+l*.12); } return c; } void main(){ gl_FragColor=vec4(s(vec2(0.))*.25+(s(vec2(-1.,-1.))+s(vec2(1.,-1.))+s(vec2(-1.,1.))+s(vec2(1.,1.)))*.1875,1.); }');
   const upM = pass({ tA: U(null), tB: U(null), e: U(new THREE.Vector2()) }, 'uniform sampler2D tA,tB; uniform vec2 e; varying vec2 u; void main(){ vec3 c=vec3(0.); for(int x=-1;x<2;x++)for(int y=-1;y<2;y++) c+=texture2D(tA,u+vec2(x,y)*e).rgb*(x==0?2.:1.)*(y==0?2.:1.)/16.; gl_FragColor=vec4(texture2D(tB,u).rgb+c*.85,1.); }');
   const endM = pass({ tC: U(main.texture), tA: U(null), tB: U(null), px, on: U(new THREE.Vector2(1, 1)) }, `uniform sampler2D tC,tA,tB; uniform vec2 px,on; varying vec2 u; vec3 sq(vec3 c){ return c/(1.+max(c.r,max(c.g,c.b))); }
@@ -31,7 +31,7 @@ export function makeLook(gl, phone) {
   const S = new THREE.Vector2();
   return {
     /** 2: everything, 1: without the contact shading, 0: only colour. */
-    level: phone ? 1 : 2, less() { this.level--; }, get target() { return main; },
+    level: phone ? 1 : 2, less() { this.level--; }, more() { if (this.level >= (phone ? 1 : 2)) return false; this.level++; return true; }, get target() { return main; },
     size() { gl.getDrawingBufferSize(S); const w = Math.max(4, S.x), h = Math.max(4, S.y); if (main.width === w && main.height === h) return; main.setSize(w, h); for (const t of ao) t.setSize(w >> 1, h >> 1); glow.forEach((t, i) => t.setSize(Math.max(2, w >> i + 2), Math.max(2, h >> i + 2))); back.forEach((t, i) => t.setSize(Math.max(2, w >> i + 2), Math.max(2, h >> i + 2))); px.value.set(1 / w, 1 / h); },
     warm(s, c) { this.size(); gl.setRenderTarget(main); gl.compile(s, c); gl.setRenderTarget(null); },
     render(s, c) {
@@ -68,7 +68,7 @@ export function grain(s, still) {
     varying vec3 vG, vGn; uniform sampler2D tN, tG; vec3 gBump;`).replace('#include <color_fragment>', `#include <color_fragment>
     { gBump=vec3(0.); float gd=length(vViewPosition), gk=1.-smoothstep(45.,110.,gd); if(gk>0.){ vec3 an=abs(normalize(vGn)); an*=an; an*=an; an/=an.x+an.y+an.z; vec3 c=diffuseColor.rgb; float gl=dot(c,vec3(.3,.6,.1)), q=c.g/(c.r+.001);
       float wd=smoothstep(.26,.38,q)*(1.-smoothstep(.72,.88,q))*smoothstep(.4,.6,1.-c.b/(c.r+.001))*(1.-smoothstep(.2,.34,gl));
-      vec2 a=vG.zy, b=vG.xz, e=vG.xy, st=mix(vec2(1.),vec2(2.1,.17),wd), k=st*.23; vec4 m=texture2D(tN,a*k)*an.x+texture2D(tN,b*k)*an.y+texture2D(tN,e*k+.4)*an.z; float big=(texture2D(tN,(a+vG.x)*.021).r*(an.x+an.z)+texture2D(tN,b*.021).r*an.y);
+      vec2 a=vG.zy, b=vG.xz, e=vG.xy, st=mix(vec2(1.),vec2(2.1,.17),wd), k=st*.23; int ax=an.y>.5?1:an.x>an.z?0:2; vec2 sd=ax==1?b:ax==0?a:e+1.7; vec4 m=texture2D(tN,sd*k); float big=texture2D(tN,ax==1?b*.021:(a+vG.x)*.021).r; /* only the side that faces out: three pictures for each point were too many */
       #ifdef USE_MAP
         float f=.55;
       #else
@@ -76,7 +76,7 @@ export function grain(s, still) {
       #endif
       c*=1.+gk*f*((m.r-.5)*mix(.46,1.4,wd)+(big-.5)*.36+.03+(m.g-.5)*.16*(1.-smoothstep(8.,40.,gd)));
       ${still ? 'c=mix(c,mix(c,vec3(.36,.22,.12),.4)*.78,gk*(1.-an.y)*.55*(1.-smoothstep(-.1,1.3,vG.y+(m.r-.5)*2.4)));' : ''}
-      diffuseColor.rgb=max(c,0.); if(gd<60.){ vec2 k2=k*1.7; vec2 x=texture2D(tG,a*k2).rg-.5, y=texture2D(tG,b*k2).rg-.5, z=texture2D(tG,e*k2+.4).rg-.5; gBump=(vec3(0.,x.y,x.x)*an.x+vec3(y.x,0.,y.y)*an.y+vec3(z.x,z.y,0.)*an.z)*f*mix(.75,1.1,wd)*(1.-smoothstep(25.,60.,gd)); } } }`)
+      diffuseColor.rgb=max(c,0.); if(gd<60.){ vec2 k2=k*1.7; vec2 x=texture2D(tG,sd*k2).rg-.5; gBump=(ax==0?vec3(0.,x.y,x.x):ax==1?vec3(x.x,0.,x.y):vec3(x.x,x.y,0.))*f*mix(.75,1.1,wd)*(1.-smoothstep(25.,60.,gd)); } } }`)
     .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal=normalize(normal-(viewMatrix*vec4(gBump,0.)).xyz);');
 }
 /** Leaves let the sun through: they shine when it stands behind them. */

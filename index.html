@@ -5,7 +5,7 @@
 <canvas id="view" tabindex="0" aria-label="Marble court"></canvas>
 <div id="hud" hidden>
   <ol id="score"></ol>
-  <nav><button id="bRoom" aria-label="Copy the room code" hidden></button><button id="bSound" title="Sound" aria-label="Sound on"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9.5v5h4l5 4.5V5L7 9.5z"/><path class="yes" d="M15.5 9a4.5 4.5 0 0 1 0 6M18 6.3a8 8 0 0 1 0 11.4"/><path class="no" d="m16 9.5 5 5m0-5-5 5"/></svg></button><button id="bHelp" title="How to play" aria-label="How to play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8.5a4 4 0 1 1 5.6 3.7c-1.1.5-1.6 1.2-1.6 2.5M12 19v.1"/></svg></button><button id="bMenu" title="Menu" aria-label="Menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5h16M4 12h16M4 17.5h16"/></svg></button></nav>
+  <nav><button id="bRoom" aria-label="Copy the room code" hidden></button><button id="bSound" title="Sound" aria-label="Sound on"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9.5v5h4l5 4.5V5L7 9.5z"/><path class="yes" d="M15.5 9a4.5 4.5 0 0 1 0 6M18 6.3a8 8 0 0 1 0 11.4"/><path class="no" d="m16 9.5 5 5m0-5-5 5"/></svg></button><button id="bHelp" title="How to play" aria-label="How to play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8.5a4 4 0 1 1 5.6 3.7c-1.1.5-1.6 1.2-1.6 2.5M12 19v.1"/></svg></button><button id="bPause" title="Pause" aria-label="Pause the match" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 5.5v13M15.5 5.5v13"/></svg></button><button id="bMenu" title="Menu" aria-label="Menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5h16M4 12h16M4 17.5h16"/></svg></button></nav>
   <div id="tags"></div>
   <div id="time" role="timer" aria-label="Seconds left to shoot" hidden></div>
   <div id="toast" role="status"><b></b><span></span></div>
@@ -54,11 +54,13 @@
   <header><div><h2 id="rT">Room</h2><p id="rGame"></p><p id="rHow"></p></div><button id="rCode" aria-label="Copy the room code"></button><button id="rCopy">Copy invite link</button></header>
   <p id="rLink"></p>
   <div class="cols">
-    <div><h3>1. Choose your character</h3><div id="rFaces" class="faces"></div><h3 id="rPick" role="status"></h3><div id="rLooks" class="gems"></div></div>
+    <div><div id="rName"><label for="name2">Your name</label><input id="name2" maxlength="14" placeholder="Type your name" autocomplete="off" enterkeyhint="done"></div><h3>1. Choose your character</h3><div id="rFaces" class="faces"></div><h3 id="rPick" role="status"></h3><div id="rLooks" class="gems"></div></div>
     <div><h3 id="rCount"></h3><div id="rBar"><i></i></div><ol id="rWho"></ol><p id="rNote"></p><div id="rSet"><h3>Teams</h3><div id="rSize"></div><div id="rTeams"></div><h3>Place</h3><div id="rMap"></div><h3>Game</h3><div id="rKind"></div><div id="rGoal" class="slide"><input type="range" id="goal2" min="10" max="500" step="10" value="30" aria-label="Points to win"><output for="goal2">30</output></div><h3>Who can join</h3><div id="rOpen"></div></div></div>
   </div>
-  <footer><button id="rGo"></button><p id="rWait"></p><button id="rLeave" class="quiet">Leave room</button></footer>
+  <footer><button id="rGo"></button><p id="rWait"></p><button id="rBoss" class="quiet" hidden>Ask to be the host</button><button id="rLeave" class="quiet">Leave room</button></footer>
 </section>
+<section id="halt" hidden aria-labelledby="hT"><h2 id="hT">Game paused</h2><p id="hB"></p><button id="hGo"></button></section>
+<section id="ask" hidden role="status"><p id="aT"></p><i id="aBar"></i><div><button id="aYes"></button><button id="aNo" class="quiet"></button></div></section>
 <section id="pick" hidden role="dialog" aria-labelledby="pT"><div id="pShow"></div><div id="pBody"><h2 id="pT"></h2><div id="pName"><label class="field" for="nick">Name</label><input id="nick" maxlength="14" autocomplete="off"></div><h3>Character</h3><div id="pFaces" class="faces"></div><div id="pMarble"><h3>Marble</h3><div id="pGems" class="gems"></div></div><div class="acts"><button id="pDone">Done</button><button id="pNext" class="quiet">Next player</button></div></div></section>
 <section id="card" hidden role="dialog" aria-labelledby="cT"><h2 id="cT"></h2><div id="cB"></div><div class="acts"><button id="cGo"></button><button id="cAlt" class="quiet"></button></div></section>
 <script src="game.js"></script></body></html>

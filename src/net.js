@@ -7,6 +7,8 @@ const key = { get(c) { try { return sessionStorage.getItem('goli-' + c); } catch
 export const listen = f => { on = f; };
 /** Is there a game server behind this page? (Not when the file is opened directly.) */
 export async function available() { if (!/^http/.test(location.protocol)) return false; try { const r = await fetch('online', { cache: 'no-store' }); return r.ok && (await r.json()).goli === 1; } catch { return false; } }
+/** Another name while you wait in the room; a new connection keeps it. */
+export const rename = name => { if (want) want.name = name; send({ t: 'name', name }); };
 export const send = m => { if (ws?.readyState === 1) { ws.send(JSON.stringify(m)); return true; } return false; };
 export function enter(first) { // {t:'create'|'join', code, name, look, ...}
   want = first; tries = 0; open();

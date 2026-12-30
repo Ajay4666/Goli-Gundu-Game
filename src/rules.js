@@ -98,14 +98,14 @@ export function aimedAt(G, angle) {
 }
 /** Everybody who went for this player's marble, the keenest first: life taken counts most, then hits, then shots aimed at it. */
 export function hunters(G, victim) {
-  return Object.entries(G.players[victim].by || {}).map(([i, f]) => ({ who: +i, ...f, score: f.life + f.hits * 5 + f.aims * 3 })).sort((a, b) => b.score - a.score || (b.who === G.turn) - (a.who === G.turn));
+  return Object.entries(G.players[victim].by || {}).filter(([i]) => !G.players[i].out).map(([i, f]) => ({ who: +i, ...f, score: f.life + f.hits * 5 + f.aims * 3 })).sort((a, b) => b.score - a.score || (b.who === G.turn) - (a.who === G.turn));
 }
 export const fromHole = b => Math.hypot(b.x - HOLE.x, b.z - HOLE.z);
 /** A fight needs three marbles in play when one breaks; between the last two there is none. The winner's prize: a broken marble comes back with BACK life and shoots at once, any other gets BONUS life. */
-export const FIGHTERS = 3, BACK = 20, BONUS = 10;
+export const FIGHTERS = 3, BACK = 25, BONUS = 15;
 function ended(G) {
-  const P = G.players, alive = P.map((p, i) => i).filter(i => !P[i].out), people = P.some(p => !p.ai) && P.every(p => p.ai || p.out), last = !alive.some(i => foe(G, i, alive[0])); // one player, or one team, is left
-  if (!last && !people) return false; G.over = true; if (last) G.winners = side(G, alive[0]); else best(G, alive); return true;
+  const P = G.players, alive = P.map((p, i) => i).filter(i => !P[i].out), last = !alive.some(i => foe(G, i, alive[0])); // one player, or one team, is left
+  if (!last) return false; G.over = true; G.winners = side(G, alive[0]); return true; // who is out watches the others until then
 }
 /** After the fight, or when there was none (win: null). Returns who came back and who got more life. */
 export function verdict(G, win) {
@@ -116,16 +116,35 @@ export function verdict(G, win) {
   } else if (p) { p.life = Math.min(100, p.life + BONUS); ev.up = win; }
   ended(G); return ev;
 }
+/** Nobody has to throw any more: the nearest to the hole begins. */
+function opened(G, ev) {
+  const both = inside(G), far = i => G.players[i].out ? 1e9 : fromHole(mine(G, i));
+  if (both.some(i => foe(G, i, both[0]))) { // two or more rivals straight into the hole: they all throw again
+    G.queue = both; ev.rethrow = [...both]; both.forEach((i, k) => place(G, mine(G, i), (k - (both.length - 1) / 2) * 1.1, FAR)); G.turn = both[0]; return ev;
+  }
+  G.phase = 'play'; G.order.sort((i, j) => far(i) - far(j)); G.turn = G.order[0]; ev.order = true; ready(G); return ev;
+}
+/** The next player's turn. */
+function pass(G) {
+  const P = G.players, n = P.length;
+  let r; do r = G.resume?.pop(); while (r && (P[r.turn].out || r.turn === G.turn)); // a marble that came back had its shot: now the player who was interrupted goes on
+  if (r) { G.turn = r.turn; if (r.stage === 'back' && !inPit(mine(G), HOLE)) { G.stage = 'back'; G.duel = []; } else ready(G); }
+  else { do G.turn = G.order[(G.order.indexOf(G.turn) + 1) % n]; while (P[G.turn].out); ready(G); }
+}
+/** A player who went away is taken out of the match, marble and all. Everybody else goes on; the last one, or the last team, wins. */
+export function leave(G, i) {
+  const p = G.players[i]; if (!p || p.cut || G.over) return; p.out = p.cut = true; p.life = 0; G.balls = G.balls.filter(b => b.p !== i); G.duel &&= G.duel.filter(q => q !== i); if (G.queue) G.queue = G.queue.filter(q => q !== i);
+  if (ended(G)) { if (G.turn === i) G.turn = G.winners[0]; return; } if (G.phase === 'throw') { if (!G.queue.length) opened(G, {}); else if (G.turn === i) G.turn = G.queue[0]; return; }
+  if (G.turn === i) { if (G.kind === 'hole') pass(G); else following(G); }
+}
+/** Ring and three pits: who is next. */
+function following(G) { const l = G.line || G.players.map((_, i) => i); do G.turn = l[(l.indexOf(G.turn) + 1) % l.length]; while (G.players[G.turn].out); G.hits = []; }
 function settleHole(G) {
   const ev = { sunk: [], again: false, who: G.turn, stage: G.stage, struck: G.struck, points: 0 }, P = G.players, b = mine(G), n = P.length;
   const home = inPit(b, HOLE); if (home) ev.sunk.push(G.turn); G.struck = null;
   if (G.phase === 'throw') {
     G.queue = G.queue.filter(i => i !== G.turn); if (G.queue.length) { G.turn = G.queue[0]; return ev; } // the next one in the drawn order
-    const both = inside(G);
-    if (both.some(i => foe(G, i, both[0]))) { // two or more rivals straight into the hole: they all throw again
-      G.queue = both; ev.rethrow = [...both]; both.forEach((i, k) => place(G, mine(G, i), (k - (both.length - 1) / 2) * 1.1, FAR)); G.turn = both[0]; return ev;
-    }
-    G.phase = 'play'; G.order.sort((i, j) => fromHole(mine(G, i)) - fromHole(mine(G, j))); G.turn = G.order[0]; ev.order = true; ready(G); return ev;
+    return opened(G, ev);
   }
   const fight = G.duel.length > 0, still = G.duel.filter(i => !P[i].out && inPit(mine(G, i), HOLE)); ev.fight = fight;
   if (G.stage === 'hole') ev.again = home;
@@ -133,15 +152,15 @@ function settleHole(G) {
     if (ev.again && home) ev.points = POINTS; }
   else { ev.again = home; if (home) ev.points = POINTS; }
   P[G.turn].score += ev.points;
-  const fell = G.fell || [], won = points(G, G.turn) >= G.goal; G.fell = [];
-  if (!won && fell.length && P.filter(p => !p.out).length + fell.length >= FIGHTERS) G.pend = fell.at(-1); // a fight may bring this marble back: whether the match is over is decided after it
+  const fell = G.fell || []; if (fell.length) ev.again = true; // who breaks a marble always shoots again, whatever comes out of the fight
+  const won = points(G, G.turn) >= G.goal; G.fell = [];
+  const first = fell.filter(i => !P[i].fought); // everybody has one fight in a match: a marble that came back and breaks again is out for good
+  if (!won && first.length && P.filter(p => !p.out).length + fell.length >= FIGHTERS) { G.pend = first.at(-1); P[G.pend].fought = true; } // a fight may bring this marble back: whether the match is over is decided after it
   else { if (ended(G)) return ev; if (won) { G.over = true; G.winners = side(G, G.turn); return ev; } }
   if (ev.again && !home) G.stage = 'back'; // hit someone: now return for the points
   else if (!ev.again && still.length) { G.turn = still[0]; ev.reply = true; ready(G); } // missed: the marble in the hole answers
   else if (!ev.again) {
-    let r; do r = G.resume?.pop(); while (r && (P[r.turn].out || r.turn === G.turn)); // a marble that came back had its shot: now the player who was interrupted goes on
-    if (r) { G.turn = r.turn; if (r.stage === 'back' && !inPit(mine(G), HOLE)) { G.stage = 'back'; G.duel = []; } else ready(G); }
-    else { do G.turn = G.order[(G.order.indexOf(G.turn) + 1) % n]; while (P[G.turn].out); ready(G); }
+    pass(G);
   } else ready(G);
   return ev;
 }
@@ -153,7 +172,7 @@ function count(G) {
   const ev = { sunk: [], again: false, who: G.turn }, P = G.players; let again = false;
   if (G.kind === 'ring') {
     G.balls = G.balls.filter(b => !b.out); again = G.gained > 0;
-    const rank = (G.teams ? [0, 1].map(t => P.reduce((n, p) => n + (p.team === t ? p.score : 0), 0)) : P.map(p => p.score)).sort((a, b) => b - a), rest = left(G); if (!rest || rank[0] > (rank[1] ?? 0) + rest) G.over = true;
+    const rank = (G.teams ? [0, 1].map(t => P.reduce((n, p) => n + (p.team === t ? p.score : 0), 0)) : P.filter(p => !p.cut).map(p => p.score)).sort((a, b) => b - a), rest = left(G); if (!rest || rank[0] > (rank[1] ?? 0) + rest) G.over = true;
   } else {
     if (G.struck != null) again = true;
     for (const b of G.balls) {
@@ -161,8 +180,8 @@ function count(G) {
       if (at === target(G, b.p) && !G.over) { P[b.p].score++; ev.sunk.push(b.p); if (b.p === G.turn) { again = true; G.hits = []; } if (P[b.p].score >= COURSE.length) { G.over = true; G.winner = b.p; continue; } }
     }
   }
-  if (G.over) { if (G.winner != null) G.winners = side(G, G.winner); else best(G, P.map((_, i) => i)); }
+  if (G.over) { if (G.winner != null) G.winners = side(G, G.winner); else best(G, P.map((_, i) => i).filter(i => !P[i].cut)); }
   ev.again = again; ev.gained = G.gained; ev.struck = G.struck; G.gained = 0; G.struck = null;
-  if (!G.over && !again) { G.turn = G.line ? G.line[(G.line.indexOf(G.turn) + 1) % P.length] : (G.turn + 1) % P.length; G.hits = []; }
+  if (!G.over && !again) following(G);
   return ev;
 }
