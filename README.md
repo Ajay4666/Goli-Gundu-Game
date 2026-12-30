@@ -30,7 +30,7 @@ Friends on the same Wi-Fi use the "On your network" address. A firewall may need
 | Left and right buttons, arrow keys | Aim. Hold to turn faster, all the way round. |
 | Up and down buttons, arrow keys or mouse wheel | Height: roll along the sand or shoot through the air |
 | Pull the pink knob down, then let go | Power, then flick. To cancel: push it back up, or let go on **Cancel**. |
-| On a phone: swipe sideways on the upper part of the screen | Turn all the way round, as far as you like. It never shoots. |
+| On a phone: swipe sideways on the upper part of the screen | Turn all the way round, as far as you like. Slow aims finely, a quick swipe turns further. It never shoots. |
 | Grab anywhere on the screen, pull back in any direction, let go | Aim and power together, like a catapult: the marble flies the opposite way, all 360 degrees. To cancel: go back to the start, let go on **Cancel**, touch with a second finger, or press Esc or the right mouse button. |
 | Hold Space, then let go | Power and flick by keyboard. Esc cancels. |
 | **How to play** | Pictures of the controls. They also open before your first match. |
@@ -47,6 +47,8 @@ When a marble breaks, its player can ask for a fight with whoever went for that 
 | Super kick, when the gold bar is full | E | P |
 
 More moves use the same buttons. Punch while you step back: a slap. Kick while you step back: a leg sweep. Hook while you step in: a headbutt. Kick while you run in from a distance: a flying knee. Hook against somebody who has been blocking for a while: a throw. Start your block just before a strong blow lands: a parry, and the attacker stands open for a moment.
+
+The screen of a phone stays on during a match and in a room (it needs https; it may sleep after ten minutes without a touch).
 
 On a phone there is a stick for the left thumb (left and right walk, down ducks) and round buttons for the right one. A game controller works too: stick or cross to walk and aim, A punch and shoot, B kick, X hook, Y uppercut, LB or LT block, RB super, RT throw or swing, Start menu.
 
