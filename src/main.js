@@ -25,7 +25,7 @@ const $ = s => document.querySelector(s), v3 = (x, y, z) => new THREE.Vector3(x,
 
 // ---------- choices kept in this browser ----------
 const store = { get() { try { return JSON.parse(localStorage.getItem('goli-gundu')) || {}; } catch { return {}; } }, set(v) { try { localStorage.setItem('goli-gundu', JSON.stringify(v)); } catch {} } };
-const opt = { map: 'village', size: 0, kind: 'hole', goal: 30, vs: 'ai', n: 2, skill: 0, name: '', sound: true, wins: 0, played: 0, taught: false, ...store.get() }; const save = () => store.set(opt);
+const opt = { map: 'village', size: 0, kind: 'hole', goal: 30, vs: 'ai', n: 2, skill: 0, name: '', sound: true, wins: 0, played: 0, taught: false, ...store.get() }; if (opt.vs === 'pals') opt.vs = 'ai'; /* one screen for several friends is not offered any more */ const save = () => store.set(opt);
 if (!Object.hasOwn(MAPS, opt.map)) opt.map = 'village'; if (!SIZES.includes(opt.size)) opt.size = 0;
 const whole = (v, n) => Number.isInteger(v) && v >= 0 && v < n; // four people can share this screen, each with a character and a marble of their own
 if (!Array.isArray(opt.team) || opt.team.length !== 4 || opt.team.some((t, i, a) => !whole(t?.char, PEOPLE.length) || !whole(t.look, LOOKS.length) || a.some((q, j) => j < i && (q.char === t.char || q.look === t.look)))) opt.team = [0, 1, 2, 3].map(i => ({ char: i, look: i }));

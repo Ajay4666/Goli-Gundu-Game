@@ -1,6 +1,6 @@
 # Goli Gundu (கோலி குண்டு)
 
-A 3D game of village marbles for the browser. Play against the computer, or pass one screen between 2 to 4 friends. Choose from 32 characters, 24 marbles and five places: the village, the beach, the tea stall, the school and a clearing in the Amazon forest. Play alone against everybody, or in two teams: 2 v 2, 3 v 3, 4 v 4 or 5 v 5.
+A 3D game of village marbles for the browser. Play against the computer, or online with friends in a room. Choose from 32 characters, 24 marbles and five places: the village, the beach, the tea stall, the school and a clearing in the Amazon forest. Play alone against everybody, or in two teams: 2 v 2, 3 v 3, 4 v 4 or 5 v 5.
 
 ## Play
 
