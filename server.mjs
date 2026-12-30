@@ -89,7 +89,7 @@ function start(r) {
 function finished(r) { if (r.seats.some(s => s.ws)) r.seats = r.seats.filter(s => s.ws); for (const s of r.seats) s.look = -1; deal(r); if (r.ask) counted(r); lobby(r); }
 const state = (r, you) => ({ t: 'state', G: r.G, you, seq: r.seq });
 const opening = G => G.phase === 'throw', may = (G, i) => G.turn === i;
-/** This player's screen is ready for the shot: the 20 seconds start now, and the others see them too. */
+/** This player's screen is ready for the shot: the clock starts now, and the others see them too. */
 function begin(r, i) {
   const G = r.G, k = r.seq + ':' + i; if (r.begun.has(k) || r.brawl || r.duel || !may(G, i)) return; r.begun.add(k); clock(r, 0);
   all(r, { t: 'clock', seq: r.seq, ms: TURN }, r.seats[i].ws);

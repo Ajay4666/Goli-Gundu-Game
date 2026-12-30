@@ -5,7 +5,7 @@ const POINTS = 10;
 /** The points to win that can be chosen: from, to, in steps of. */
 export const GOAL = [10, 500, 10], goalOf = v => { const [a, b, s] = GOAL; return Math.min(b, Math.max(a, Math.round((+v || 30) / s) * s)); };
 /** Seconds to aim each shot. */
-export const SHOT = 20;
+export const SHOT = 15;
 export const MARBLES = 40, CHARACTERS = 48; // how many designs there are to choose from
 export const lineOf = kind => kind === 'hole' ? FAR : LINE;
 
