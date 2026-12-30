@@ -213,7 +213,7 @@ h1{font-size:56px;font-weight:700;line-height:.95}#title header p{font-size:26px
 .slide input::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;margin-top:-7px;border-radius:50%;background:var(--pink);border:3px solid #fff;box-shadow:0 2px 6px #2b130b70}
 .slide input::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:var(--pink);border:3px solid #fff;box-shadow:0 2px 6px #2b130b70}
 /* taking a shot back */
-#pull{position:relative}#bCancel{position:absolute;right:0;bottom:calc(100% + 12px);min-height:52px;padding:4px 20px 0;border-radius:26px;background:#fffaf0;color:#a3123f;font-weight:800;font-size:19px;white-space:nowrap;box-shadow:0 0 0 3px #a3123f,0 6px 16px #2b130b70;touch-action:none}#bCancel[hidden]{display:none}#bCancel.hot{background:#c2164b;color:#fff;transform:scale(1.1)}
+#pull{position:relative}
 /* what is left of the block */
 #pads [data-m=guard]{background:linear-gradient(90deg,var(--sun) var(--p,100%),#b9a27a var(--p,100%))}#pads [data-m=guard].cool{background:linear-gradient(90deg,#8d7b66 var(--p,0%),#5d4e42 var(--p,0%));color:#fff}
 #rName{display:flex;align-items:center;gap:12px;margin-bottom:16px}#rName label{flex:none;font-weight:700;font-size:20px;line-height:1.1}#rName input{flex:1;min-width:0}
@@ -258,7 +258,7 @@ h1{font-size:56px;font-weight:700;line-height:.95}#title header p{font-size:26px
 #rWho li:not(.free,.head) b{grid-column:2/-1}#rWho li:not(.free,.head) .gem{grid-area:auto;position:absolute;left:38px;bottom:4px;width:22px;height:22px} /* the marble lies in front of its player, so the name has the whole row */
 #rSet #rSize{display:grid;grid-auto-flow:row;grid-template-columns:repeat(3,minmax(0,1fr))}#rSet #rSize button{white-space:nowrap;width:auto}
 #rWho.teams li:not(.head) button{white-space:nowrap;padding-inline:7px}
-#pull{pointer-events:none!important}#pull>:is(#track,#bCancel){pointer-events:auto} /* the word lets the finger through; the gaps between the arrows do not: a thumb beside an arrow must not begin a pull */
+#pull{pointer-events:none!important}#pull>#track{pointer-events:auto} /* the word lets the finger through; the gaps between the arrows do not: a thumb beside an arrow must not begin a pull */
 #hint.how{bottom:auto;top:31%} /* it stands where the finger has to be */
 /* phones and tablets: who is in the room stands first, everybody at once; the settings come last */
 @media(max-width:639px),(max-width:1000px) and (min-height:501px){.who{display:contents}.crew{order:-3;grid-column:1/-1}#rSet{order:5;grid-column:1/-1}.crew h3{font-size:20px;margin-bottom:6px}#rBar{margin-bottom:9px}#rNote:empty{display:none}
@@ -275,3 +275,23 @@ h1{font-size:56px;font-weight:700;line-height:.95}#title header p{font-size:26px
 #rWho.list .free{display:flex!important;height:34px}#rWho.list .free u{flex:none;width:24px;height:24px;margin:0 10px}#rWho.list .free b{font-size:15px}
 @media(max-width:639px),(max-width:1000px) and (min-height:501px){#rWho{--rows:min(270px,35vh)}.crew #rCount{font-size:17px}#rWho.list li{height:38px}#rWho.list .face{width:37px}#rWho.list li b{font-size:17px}#rWho.list .free{height:32px}}
 @media(max-height:500px) and (min-width:640px){#rWho{--rows:58vh}#rWho.list li{height:36px;gap:5px;padding:0 5px 0 2px}#rWho.list li::before{width:19px;font-size:13px}#rWho.list .face{width:34px}#rWho.list li b{font-size:15px}#rWho.list li small{font-size:11.5px}#rWho.list li .gem{width:18px;height:18px}#rWho.list li em{font-size:12px;padding:4px 5px 2px}#rWho.list .free{height:30px}.crew h3{font-size:15px;margin-bottom:4px}#rBar{margin-bottom:6px}}
+/* the power bar: Cancel is its top part, below it 0 to 100% */
+#track{--c:50px;height:250px;border-radius:26px;overflow:hidden}#track i{inset:calc(var(--c) + 6px) 6px auto}#knob{top:calc(var(--c) + 4px)}
+#bCancel{position:absolute;inset:0 0 auto;height:var(--c);min-height:0;padding:3px 0 0;border-radius:0;background:#f3c9cf;color:#a3123f;font-weight:800;font-size:17px;line-height:1;display:grid;place-content:center;justify-items:center;gap:2px;touch-action:none;box-shadow:inset 0 0 0 4px #fffaf0,0 2px 0 #a3123f80}#bCancel span{display:block;font-size:14px}#bCancel:hover{background:#f3c9cf}#bCancel.live{background:#ffb3bf}#bCancel.hot{background:#c2164b;color:#fff}
+#track s{position:absolute;right:9px;top:calc(var(--c) + 32px + (100% - var(--c) - 64px)*var(--p));translate:0 -50%;text-decoration:none;font-size:12px;font-weight:700;line-height:1;color:#7d6558;pointer-events:none}#track s:empty{width:10px;height:2px;background:#7d655880}
+#pull p{align-self:start;margin-top:4px}
+/* phones: the round pad for the left thumb, a longer bar for the right one */
+.thumb #dpad{--d:clamp(136px,41vmin,164px);position:relative;width:var(--d);height:var(--d);grid-template:repeat(3,1fr)/repeat(3,1fr);gap:0;border-radius:50%;background:#2b130b8c;box-shadow:inset 0 0 0 4px #fffaf0b0,0 4px 14px #2b130b50;touch-action:none}.thumb #dpad::before{content:"";position:absolute;inset:-14px;border-radius:50%}
+.thumb #dpad button{background:none;box-shadow:none;pointer-events:none;border-radius:50%;min-height:0;min-width:0}.thumb #dpad button::before{border-bottom-color:#fffaf0}.thumb #dpad button.on{background:none;transform:none}.thumb #dpad button.on::before{border-bottom-color:var(--sun);scale:1.25}
+#nub{display:none}.thumb #nub{display:block;position:absolute;inset:50% auto auto 50%;width:36%;height:36%;margin:-18%;border:0;border-radius:50%;background:#fffaf0e6;box-shadow:0 3px 8px #2b130b80;pointer-events:none}.thumb .on>#nub{background:var(--sun)}
+.thumb #dpad>span{grid-area:1/1/-1/-1;position:absolute;left:50%;bottom:calc(100% + 8px);translate:-50% 0;display:flex;flex-direction:row-reverse;align-items:baseline;gap:6px;padding:5px 11px 2px;border-radius:10px;white-space:nowrap;pointer-events:none}.thumb #dpad b{font-size:17px}
+.thumb #pull{grid-template-columns:auto 68px}.thumb #track{height:clamp(220px,37vh,330px);width:68px}.thumb #track #knob{left:6px}.thumb#pad{align-items:flex-end}.thumb #pull p{max-width:132px;white-space:nowrap}
+@media(max-height:500px){#track,.thumb #track{height:min(240px,60vh);--c:42px}#bCancel{font-size:14px}#bCancel span{font-size:13px}}
+@media(max-width:350px){.thumb #pull p{white-space:normal}}
+/* the main page: the name of the game and Play, nothing else */
+#play{display:none}.front #setup{display:none!important}#title.front{flex-direction:column;align-items:center;justify-content:space-between;padding:calc(3.5vh + var(--st)) calc(16px + var(--sr)) calc(7vh + var(--sb)) calc(16px + var(--sl))}
+#title.front header{align-self:center;text-align:center;position:static}.front h1{font-size:clamp(58px,min(15.5vw,18vh),150px);font-weight:800;line-height:.9;text-shadow:0 4px 0 #7c2a12,0 8px 30px #5a1d0ccc}#title.front header p{display:block;font-size:clamp(26px,min(6.4vw,6.6vh),50px);text-shadow:0 3px 0 #7c2a12,0 4px 20px #5a1d0ccc}
+.front #play{display:block;pointer-events:auto;min-width:min(330px,78vw);min-height:84px;padding:8px 48px 0;border-radius:26px;background:var(--pink);color:#fff;font-size:42px;font-weight:800;line-height:1;box-shadow:0 7px 0 #7d0f37,0 16px 40px #2b130b80;transition:translate .1s,box-shadow .1s}.front #play:hover:enabled{background:#d8265f}.front #play:active:enabled{translate:0 5px;box-shadow:0 2px 0 #7d0f37,0 8px 20px #2b130b80}.front #play:disabled{background:#8d6b5c;box-shadow:none;font-size:28px}
+.front #full{position:fixed;top:auto;right:calc(12px + var(--sr));bottom:calc(12px + var(--sb));margin:0}
+.tabs #back{flex:none;width:50px;height:46px;min-height:0;padding:0;margin-right:2px;border-radius:12px;background:#4a2416;display:grid;place-items:center;align-self:center}.tabs #back:hover{background:#6a3822}.tabs #back svg{color:#fff;width:26px;height:26px;stroke-width:3}
+@media(max-height:500px){.front #play{min-height:62px;font-size:32px;min-width:240px}.tabs #back{height:32px}#title.front{padding-block:calc(3vh + var(--st)) calc(5vh + var(--sb))}}

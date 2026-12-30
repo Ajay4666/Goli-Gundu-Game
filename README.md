@@ -9,7 +9,7 @@ Double-click `index.html`. No internet or server is needed. Chrome, Edge and Fir
 ### With friends online
 
 1. Run `npm install` once, then `npm start`. The terminal shows two addresses.
-2. Open the game, choose **Friends online**, then **Create a room**.
+2. Open the game, press **Play**, choose **Friends online**, then **Create a room**.
 3. Send friends the link or the 5-letter code. They open the address, type the code and press **Join**. 2 to 20 can play.
 4. Everyone gets a character and can change it, then picks a marble. Picking the marble makes them ready. Nobody can take a character or marble that another player has.
 5. The host picks the place, the game and the teams, and presses **Start**.
@@ -29,9 +29,10 @@ Friends on the same Wi-Fi use the "On your network" address. A firewall may need
 | --- | --- |
 | Left and right buttons, arrow keys | Aim. Hold to turn faster, all the way round. |
 | Up and down buttons, arrow keys or mouse wheel | Height: roll along the sand or shoot through the air |
-| Pull the pink knob down, then let go | Power, then flick. To cancel: push it back up, or let go on **Cancel**. |
-| On a phone: swipe sideways on the upper part of the screen | Turn all the way round, as far as you like. Slow aims finely, a quick swipe turns further. It never shoots. |
-| Grab anywhere on the screen, pull back in any direction, let go | Aim and power together, like a catapult: the marble flies the opposite way, all 360 degrees. To cancel: go back to the start, let go on **Cancel**, touch with a second finger, or press Esc or the right mouse button. |
+| Pull the pink knob down, then let go | Power from 0 to 100%, then flick. To cancel: push it up into **Cancel**, the top part of the same bar. |
+| On a phone: the round pad for the left thumb | Left and right turn, up and down change the height. Further from the middle is faster, a tap is one small step. Works while the other thumb pulls. |
+| On a phone: swipe sideways anywhere on the screen | Turn all the way round, as far as you like. Slow aims finely, a quick swipe turns further. It never shoots. |
+| Grab anywhere on the screen (on a phone: grab your marble), pull back in any direction, let go | Aim and power together, like a catapult: the marble flies the opposite way, all 360 degrees. To cancel: go back to the start, let go on **Cancel**, touch with a second finger, or press Esc or the right mouse button. |
 | Hold Space, then let go | Power and flick by keyboard. Esc cancels. |
 | **How to play** | Pictures of the controls. They also open before your first match. |
 | Esc | Menu and rules |
@@ -89,7 +90,7 @@ Run `npm install` once, then `npm run build` after each change.
 
 Removing and a new host are in the match menu (`petition` and `counted` in `server.mjs`).
 
-A player who leaves an online match, or closes the browser, keeps the place for as long as the match goes on. The computer shoots for them. To come back: press "Go back in" on the home screen, or type the room code with the same name as before (this also works from another phone). If everybody is away for two minutes the room closes.
+A player who leaves an online match, or closes the browser, keeps the place for as long as the match goes on. The computer shoots for them. To come back: press "Go back in" on the page after **Play**, or type the room code with the same name as before (this also works from another phone). If everybody is away for two minutes the room closes.
 
 ## Sun, weather, stones and damage
 

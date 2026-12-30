@@ -11,8 +11,8 @@
   <div id="toast" role="status"><b></b><span></span></div>
   <div id="spot" hidden></div><div id="pops"></div>
   <div id="pad" hidden>
-    <div id="dpad" role="group" aria-label="Aim"><button data-k="ArrowUp" aria-label="Shoot higher"></button><button data-k="ArrowLeft" aria-label="Aim left"></button><span><b id="deg">0°</b>Height</span><button data-k="ArrowRight" aria-label="Aim right"></button><button data-k="ArrowDown" aria-label="Shoot lower"></button></div>
-    <div id="pull"><button id="bCancel" type="button" hidden>✕ Cancel</button><div id="track"><i></i><div id="knob"></div></div><p><b id="pct">Power</b><span id="say"></span></p></div>
+    <div id="dpad" role="group" aria-label="Aim"><button data-k="ArrowUp" aria-label="Shoot higher"></button><button data-k="ArrowLeft" aria-label="Aim left"></button><span><b id="deg">0°</b>Height</span><button data-k="ArrowRight" aria-label="Aim right"></button><button data-k="ArrowDown" aria-label="Shoot lower"></button><u id="nub"></u></div>
+    <div id="pull"><div id="track"><button id="bCancel" type="button" tabindex="-1">✕<span>Cancel</span></button><i></i><s style="--p:.25"></s><s style="--p:.5">50</s><s style="--p:.75"></s><s style="--p:1">100</s><div id="knob"></div></div><p><b id="pct">Power</b><span id="say"></span></p></div>
   </div>
   <ol id="steps" hidden><li>Into the hole</li><li>Hit a marble</li><li>Back for +10</li></ol>
   <p id="hint"></p>
@@ -21,10 +21,11 @@
   <div id="versus" hidden></div>
   <div id="brawl" hidden><b id="bT" role="status"></b><ul id="votes" hidden></ul><button id="fYes">Fight!</button><button id="fNo">No fight</button></div>
 </div>
-<main id="title">
+<main id="title" class="front">
   <header><h1>Goli Gundu</h1><p lang="ta">கோலி குண்டு</p><button id="full" type="button" hidden>Full screen</button></header>
+  <button id="play" type="button" disabled>Loading</button>
   <form id="setup">
-    <div class="tabs" role="radiogroup" aria-label="Play against"><label><input type="radio" name="vs" id="v-ai" value="ai"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v4M5 7h14v12H5zM2 12v4M22 12v4M9 16h6"/><circle cx="9.3" cy="11.7" r=".9"/><circle cx="14.7" cy="11.7" r=".9"/></svg>Computer</span></label><label hidden><input type="radio" name="vs" id="v-net" value="net"><span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3.3 3 3.3 15 0 18M12 3c-3.3 3-3.3 15 0 18"/></svg>Friends online</span></label></div>
+    <div class="tabs" role="radiogroup" aria-label="Play against"><button id="back" type="button" aria-label="Back to the main page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><label><input type="radio" name="vs" id="v-ai" value="ai"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v4M5 7h14v12H5zM2 12v4M22 12v4M9 16h6"/><circle cx="9.3" cy="11.7" r=".9"/><circle cx="14.7" cy="11.7" r=".9"/></svg>Computer</span></label><label hidden><input type="radio" name="vs" id="v-net" value="net"><span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3.3 3 3.3 15 0 18M12 3c-3.3 3-3.3 15 0 18"/></svg>Friends online</span></label></div>
     <div id="sBody">
       <div id="again" hidden><b></b><button type="button">Go back in</button></div>
       <p id="inv" hidden>You are invited to room <b id="invCode"></b></p>
