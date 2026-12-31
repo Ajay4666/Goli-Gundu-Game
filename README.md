@@ -1,6 +1,6 @@
 # Goli Gundu (கோலி குண்டு)
 
-A 3D game of village marbles for the browser. Play against the computer, or online with friends in a room. Choose from 79 characters: 20 boys and 20 girls, all dressed up (a robot, a king, a traffic light, a girl caught by a fish and others), 22 fan-made joke heroes, and 17 funny neighbours of our own (a goat, a tea master, a buffalo and others), 88 marbles (48 of them painted: faces, food and hero signs) and five places: the village, the beach, the tea stall, the school and a clearing in the Amazon forest. Play alone against everybody, or in two teams: 2 v 2, 3 v 3, 4 v 4, 5 v 5, or 10 v 10 in a room.
+A 3D game of village marbles for the browser. Play against the computer, or online with friends in a room. Choose from 62 characters: 20 boys and 20 girls, all dressed up (a robot, a king, a traffic light, a girl caught by a fish and others), and 22 fan-made joke heroes, 88 marbles (48 of them painted: faces, food and hero signs) and five places: the village, the beach, the tea stall, the school and a clearing in the Amazon forest. Play alone against everybody, or in two teams: 2 v 2, 3 v 3, 4 v 4, 5 v 5, or 10 v 10 in a room.
 
 ## Play
 
@@ -88,9 +88,8 @@ Run `npm install` once, then `npm run build` after each change.
 | `src/ai.js` | How well the computer plays (`SKILL`) |
 | `src/marble.js` | Marble designs (`LOOKS`) and their names. `src/marbles.webp` holds their pictures in the same order. |
 | `src/jokes.js`, `src/heroes.js` | The painted marbles: faces and food; hero signs and masks. |
-| `src/people.js` | The 79 characters: names, a funny line, clothes, hair, and what they wear (`wear`). `src/portraits.webp` holds their pictures in the same order. |
+| `src/people.js` | The 62 characters: names, a funny line, clothes, hair, and what they wear (`wear`). `src/portraits.webp` holds their pictures in the same order. |
 | `src/fancy.js`, `src/costumes.js` | Crowns, helmets, capes, the duck and the other things people wear |
-| `src/folk.js` | The funny neighbours, our own village animals and people: bodies (`FOLK`) and what they wear |
 | `src/fans.js` | The fan-made heroes: how their bodies differ (`FORMS`, asked for by `form` in people.js) and what they wear |
 | `src/lesson.js`, `src/court.webp`, `src/hands.webp` | How to play: a film with a sample hand, five steps, one version for fingers and one for mouse and keys |
 | `src/show.js` | The living preview while choosing a character and a marble |

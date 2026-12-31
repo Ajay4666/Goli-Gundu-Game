@@ -10,7 +10,7 @@ export const HIT = [10, 50, 5], hitOf = v => { const [a, b, s] = HIT; return Mat
 export const SHOT = 15;
 /** The steepest throw, in radians: 80 degrees. */
 export const STEEP = 1.4;
-export const MARBLES = 88, CHARACTERS = 79; // how many designs there are to choose from
+export const MARBLES = 88, CHARACTERS = 62; // how many designs there are to choose from
 export const lineOf = kind => kind === 'pits' ? LINE : FAR;
 /** 'hole': points and one hole. 'last': no hole and no points, every hit does damage, and the last marble that is not broken wins. */
 export const KINDS = ['hole', 'last'], breaks = G => G.kind !== 'pits';
