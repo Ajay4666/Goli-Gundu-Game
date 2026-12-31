@@ -29,17 +29,20 @@ function build(s, G) {
     ell('foot*', [.4, .2, -.08], [.15, .17, .17], S), cap('foot*', [.4, .2, .05], [.42, .12, .5], .15, .125, S), ...[-.13, -.045, .035, .105].map((x, i) => ell('foot*', [.44 + x, .09, .64 - i * .035], [.052, .06, .095], S)),
   ]);
   const skel = skin.skeleton, B = Object.fromEntries(skel.bones.map(b => [b.name, b])), join = ([, m]) => { m.bind(skel, m.bindMatrix); g.add(m); return m; };
+  // a mask with a web: threads that run from the nose around the head, and rings between them that hang a little
+  const web = s.web ? '{ float wx=vBind.x, wy=vBind.y-7.25, wz=vBind.z-.05, wr=length(vec2(wx,wy)), wa=atan(wx,wy)*1.9099, wt=atan(wr,wz)*3.1+.22*abs(sin(wa*3.1416)); float wl=min(abs(fract(wa+.5)-.5)*.5236*max(wr,.05),abs(fract(wt)-.5)*.2); diffuseColor.rgb*=1.-.94*(1.-smoothstep(.012,.024,wl)); }' : '';
   // head: skull, jaw, cheeks, nose, lips and ears
   const skull = join(part([
     ell('head', [0, 7.38, .02], [.6, .68, .64], S), ell('head', [0, 7.0, .2], [.4, .36, .4], S), ell('head|', [.25, 7.1, .4], [.2, .18, .17], S), cap('head', [0, 7.4, .62], [0, 7.18, .74], .055, .085, S), ell('head|', [.075, 7.14, .67], [.068, .055, .075], S),
     ell('head|', [.6, 7.27, -.02], [.075, .17, .12], S), ell('head|', [.625, 7.27, .01], [.045, .1, .07], dark), ell('head', [0, 6.94, .585], [.12, .034, .055], shade(lip, .85)), ell('head', [0, 6.885, .575], [.11, .042, .055], lip), cap('head|', [.09, 6.915, .575], [.215, 6.985, .5], .032, .022, lip), ell('head', [0, 6.74, .46], [.15, .11, .12], S), ell('head|', [.24, 7.52, .52], [.17, .05, .07], S),
-  ], { cell: .05 * Math.min(G, 1.3), k: .05 }));
+    ...(web ? [cap('head', [0, 7.5, -.02], [0, 8.24, -.26], .66, .52, S)] : []),
+  ], { cell: .05 * Math.min(G, 1.3), k: web ? .12 : .05, ...(web ? { glsl: web } : {}) }));
   // shirt or blouse
   // patterns and borders are painted per pixel, so they stay sharp
   const rgb = c => { const q = new THREE.Color(c); return `vec3(${[q.r, q.g, q.b].map(n => n.toFixed(4)).join(',')})`; }, on = (c, test) => `diffuseColor.rgb=mix(diffuseColor.rgb,${rgb(c)},${test});`, top = s.shirt, prims = [
     ell('chest', [0, 5.62, 0], [.74, .66, .44], top), ell('spine', [0, 4.85, .02], [.6, .72, .42], top), cap('chest|', [.15, 6.12, -.02], [.72, 6.03, 0], .3, .25, top), cap('chest|', [.12, 6.34, -.05], [.5, 6.12, -.03], .16, .17, top), cap('arm*', [.76, 6.02, 0], [.9, 5.3, 0], .27, .262, top), ell('pelvis', [0, 4.28, 0], [.63, .34, .44], top)];
   if (s.belly) prims.push(ell('spine', [0, 4.78, .2], [.72, .66, .56], top), ell('pelvis', [0, 4.35, .1], [.7, .34, .5], top));
-  const pat = (s.print === 'stripe' ? on(s.print2, 'smoothstep(.36,.4,abs(fract(vBind.y*2.6)-.5))') : s.print === 'check' ? on(s.print2, '.75*max(smoothstep(.36,.4,abs(fract(vBind.y*2.7)-.5)),smoothstep(.36,.4,abs(fract(vBind.x*2.7)-.5)))') : '') + (s.trim ? on(s.trim, 'max(max(step(vBind.y,4.12),step(.74,abs(vBind.x))*step(vBind.y,5.3)),step(6.3,vBind.y))') : on(shade(top, .6), 'step(abs(abs(vBind.x)-.05),.012)*step(0.,vBind.z)') + on('#f4efe2', 'step(length(vec2(vBind.x,fract(vBind.y*2.2)-.5)/vec2(1.,2.2)),.032)*step(0.,vBind.z)'));
+  const pat = (s.print === 'stripe' ? on(s.print2, 'smoothstep(.36,.4,abs(fract(vBind.y*2.6)-.5))') : s.print === 'check' ? on(s.print2, '.75*max(smoothstep(.36,.4,abs(fract(vBind.y*2.7)-.5)),smoothstep(.36,.4,abs(fract(vBind.x*2.7)-.5)))') : '') + (s.web ? on(s.web, 'step(.72-.22*(1.-smoothstep(5.2,5.9,vBind.y)),abs(vBind.x))') : s.trim ? on(s.trim, 'max(max(step(vBind.y,4.12),step(.74,abs(vBind.x))*step(vBind.y,5.3)),step(6.3,vBind.y))') : on(shade(top, .6), 'step(abs(abs(vBind.x)-.05),.012)*step(0.,vBind.z)') + on('#f4efe2', 'step(length(vec2(vBind.x,fract(vBind.y*2.2)-.5)/vec2(1.,2.2)),.032)*step(0.,vBind.z)'));
   join(part(prims, { cell: .07 * G, k: .09, rough: .88, fur: .09, glsl: pat }));
   // shorts, skirt or veshti
   const L = s.legs, edge = long ? 1.02 : skirt ? 2.32 : 2.66; join(part([
@@ -59,7 +62,7 @@ function build(s, G) {
   if (s.hair === 'puffs') q(ell('head|', [.54, 8.08, -.1], [.3, .29, .29], H), ell('head|', [.42, 7.94, -.08], [.16, .16, .16], s.trim), cap('head|', [.04, 7.92, .34], [.44, 7.64, .34], .12, .1, H));
   if (s.hair === 'turban') { for (let i = 0; i < 4; i++) q(ell('head', [0, 7.76 + i * .13, -.03 - i * .02], [[.74, .75, .66, .46][i], .17, [.75, .75, .66, .46][i]], i % 2 ? shade(s.capc, .82) : s.capc)); q(ell('head', [.12, 8.0, .6], [.16, .2, .12], s.capc)); }
   if (s.hair === 'bun') q(ell('head', [0, 7.5, -.78], [.28, .27, .24], H), cap('head|', [.04, 7.92, .34], [.44, 7.64, .34], .12, .1, H));
-  join(part(hair, { cell: .062 * G, k: .05, rough: .5, fur: .55 }));
+  join(part(hair, { cell: .062 * G, k: .05, rough: .5, fur: web ? .05 : .55, ...(web ? { glsl: web } : {}) }));
   // rigid details
   const put = (bone, m, x, y, z) => { const b = BONES[bone.replace(/[LR]$/, '*')], sx = /R$/.test(bone) ? -1 : 1; m.position.set(x - b[1] * sx, y - b[2], z - b[3]); m.castShadow = m.geometry.type === 'SphereGeometry' && m.geometry.parameters.radius > .5; B[bone].add(m); return m; }; // of the small things only a cap throws a shadow
   const smat = skinMaterial(S), hm = std(H, .6), eyes = [], lids = [], brows = [], dark2 = []; let smile;

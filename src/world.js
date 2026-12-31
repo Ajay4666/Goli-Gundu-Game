@@ -1,7 +1,8 @@
 // The village around the court: sky, sun, houses, palms, a neem tree, a temple tower far away.
 import * as THREE from 'three';
-import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { height } from './physics.js';
+import { joined } from './join.js';
 import { SUN, sunWay } from './marble.js';
 import { rng, noise, lerp, sleepy } from './util.js';
 import { beach } from './beach.js';
@@ -141,7 +142,7 @@ function litter(scene, grass = true) { // pebbles, dry leaves and grass, kept of
   const put = (geo, mat, n, r0, r1, f) => { const N = cuts(n * (geo.index || geo.attributes.position).count / 3), slices = Array.from({ length: N }, () => []); for (let i = 0; i < n; i++) { const a = rnd(0, 6.283), d = r0 + (r1 - r0) * r() ** 1.6, x = Math.cos(a) * d, z = Math.sin(a) * d; f(x, z); if (s.x > .01) slices[slice(x, z, N)].push([m.compose(p, q, s).clone(), c.clone()]); }
     for (const l of slices) if (l.length) { const I = new THREE.InstancedMesh(geo, mat, l.length); l.forEach(([m, c], i) => { I.setMatrixAt(i, m); I.setColorAt(i, c); }); I.castShadow = r0 < 20; I.receiveShadow = true; I.computeBoundingSphere(); I.boundingSphere.radius += 1; scene.add(dry(I)); } }; // the far grass throws no shadow
   const pebble = new THREE.IcosahedronGeometry(1, 1); pebble.deleteAttribute('uv');
-  put(mergeVertices(pebble), std('#fff'), 460, 9.5, 46, (x, z) => { const k = onCourt(x, z) ? .0001 : rnd(.05, .2) * (r() < .06 ? 3 : 1); p.set(x, height(x, z) + k * .2, z); s.set(k, k * .65, k * rnd(.7, 1.2)); q.setFromEuler(e.set(0, rnd(0, 6), 0)); c.setHSL(rnd(.04, .09), rnd(.1, .35), rnd(.25, .55)); });
+  put(joined(pebble), std('#fff'), 460, 9.5, 46, (x, z) => { const k = onCourt(x, z) ? .0001 : rnd(.05, .2) * (r() < .06 ? 3 : 1); p.set(x, height(x, z) + k * .2, z); s.set(k, k * .65, k * rnd(.7, 1.2)); q.setFromEuler(e.set(0, rnd(0, 6), 0)); c.setHSL(rnd(.04, .09), rnd(.1, .35), rnd(.25, .55)); });
   const L = soup(), w = new THREE.Color('#fff'); L.tri([-.32, 0, 0], [0, .06, .11], [.32, .02, 0], [0, 1, 0], w); L.tri([-.32, 0, 0], [.32, .02, 0], [0, .06, -.11], [0, 1, 0], w);
   put(L.done(), std('#fff', { side: THREE.DoubleSide }), 260, 9, 40, (x, z) => { p.set(x, height(x, z) + .03, z); s.setScalar(rnd(.35, .7)); q.setFromEuler(e.set(rnd(-.2, .2), rnd(0, 6), rnd(-.2, .2))); c.setHSL(rnd(.07, .16), .6, rnd(.25, .45)); });
   if (!grass) return; const T = soup(); const more = matchMedia('(pointer: coarse)').matches ? 1 : 2; for (let i = 0; i < 15; i++) { const a = i * 2.4, l = rnd(.45, 1.05), o = rnd(.03, .2), ca = Math.cos(a), sa = Math.sin(a), b = rnd(.12, .5), P = (t, s) => [ca * (o + b * t * t) - sa * s, l * t * (1 - .25 * t * b), sa * (o + b * t * t) + ca * s], h = .16 + r() * .08, N = [ca * .3, 1, sa * .3], k = (v, c) => c.setHSL(h, .45, v); const p = P(0, -.032), q = P(0, .032), p1 = P(.5, -.026), q1 = P(.5, .026), e = P(1, 0); k(.2, w); T.tri(p, q, q1, N, w); k(.28, w); T.tri(p, q1, p1, N, w); k(.42, w); T.tri(p1, q1, e, N, w); }
@@ -178,7 +179,7 @@ function weld(scene) {
       for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k); if (!g.attributes.normal) g.computeVertexNormals(); if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2), 2)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.morphAttributes = {}; return g;
     }), whole = mergeGeometries(parts); if (!whole) continue;
     const m = list[0].material.clone(); m.color.set('#fff'); m.vertexColors = true; if (m.userData.sway === 3) m.userData.sway = 2; /* far palms, joined with others: the middle is not known any more */ list.forEach(o => o.removeFromParent());
-    for (const part of carve(whole)) { const w = new THREE.Mesh(mergeVertices(part, 1e-3), m); /* corners that are the same are sent once */ w.castShadow = list[0].castShadow; w.receiveShadow = list[0].receiveShadow; scene.add(w); }
+    for (const part of carve(whole)) { const w = new THREE.Mesh(joined(part, 1e-3), m); /* corners that are the same are sent once */ w.castShadow = list[0].castShadow; w.receiveShadow = list[0].receiveShadow; scene.add(w); }
   }
 }
 export function buildWorld(scene) {

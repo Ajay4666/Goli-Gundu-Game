@@ -8,7 +8,7 @@ export const GOAL = [10, 500, 10], goalOf = v => { const [a, b, s] = GOAL; retur
 export const SHOT = 15;
 /** The steepest throw, in radians: 80 degrees. */
 export const STEEP = 1.4;
-export const MARBLES = 56, CHARACTERS = 40; // how many designs there are to choose from
+export const MARBLES = 56, CHARACTERS = 41; // how many designs there are to choose from
 export const lineOf = kind => kind === 'hole' ? FAR : LINE;
 
 /** Team play: 0 is the red team, 1 the blue one. Without teams everybody is everybody's rival. */

@@ -44,4 +44,6 @@ export const PEOPLE = [
   { name: 'Popcorn Pavi', say: "Pops when you least expect it.", skin: '#74432a', shirt: '#fffdf6', legs: '#d8232f', hair: 'braids', girl: true, low: 'skirt', trim: '#ffd034', print: 'stripe', print2: '#d8232f', wear: ['popcorn'] },
   { name: 'Detective Devi', say: "In disguise. Everybody knows.", skin: '#8f5a3a', shirt: '#c79a5a', legs: '#7a5230', hair: 'bun', girl: true, low: 'veshti', trim: '#5a3a1c', wear: ['sleuth', 'handlebar'] },
   { name: 'Signal Sumathi', say: "Red means stop. You did not stop.", skin: '#7f4a2c', shirt: '#ffffff', legs: '#26282e', hair: 'pony', girl: true, low: 'skirt', trim: '#ffc81e', print: 'stripe', print2: '#26282e', wear: ['signal'] },
+  // a hero from the internet, long head and all
+  { name: 'Spoder Sami', say: "Climbs any wall. Cannot come down.", skin: '#e0141c', shirt: '#e0141c', legs: '#1b37d6', hair: 'bald', hairc: '#e0141c', low: 'long', trim: '#e0141c', size: 1.08, web: '#1b37d6', wear: ['spoder'] },
 ];

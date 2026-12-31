@@ -14,6 +14,12 @@ export function costumes({ sph, cyl, tor, cone, box, cap, tube, ring, GOLD, RED 
   const RAINBOW = ['#ff4a5a', '#ff9a2a', '#ffd834', '#4fc94a', '#3fa4f0', '#9a5fe0'];
   return {
     // ---- boys
+    spoder(a) { // tired eyes, a few hairs that never lie down, and the spider on his chest
+      for (const e of [-1, 1]) { a('head', sph(.25, 20, 14), INK, e * .245, 7.36, .43, { scale: [1.12, .92, .72], rot: [0, e * .3, e * .12] }); a('head', sph(.19, 18, 8, 0, 6.3, 0, 1.12), INK, e * .24, 7.375, .53, { scale: [1.16, .98, .98], rot: [-.04, e * .2, e * -.2] }); }
+      for (let i = 0; i < 46; i++) { const t = i * 2.4, u = -.1 + i / 46 * 1.05, r = Math.sqrt(Math.max(0, 1 - u * u)), x = Math.cos(t) * r, z = Math.sin(t) * r; if (z > .72 && u < .5) continue; a('head', cone(.016, .24 + i % 3 * .06, 4), INK, x * .59, 7.9 + u * .87, z * .6 - .14 - u * .12, { rot: [z * 1.35, 0, -x * 1.35] }); }
+      a('chest', sph(.13, 12, 9), INK, 0, 5.62, .43, { scale: [.85, 1, .45] }); a('chest', sph(.12, 12, 9), INK, 0, 5.38, .44, { scale: [1.1, 1.35, .45] });
+      for (const e of [-1, 1]) for (let i = 0; i < 4; i++) { const y = 5.66 - i * .1, d = [.17, .07, -.05, -.16][i]; a('chest', tube([[e * .08, y, .45], [e * .24, y + d * .75, .43], [e * .4, y + d * .55, .365]], .022, 8), INK, 0, 0, 0); }
+    },
     auto(a) { // he is the auto
       a('spine', box(1.9, .66, 1.9), '#ffc81e', 0, 4.62, .06); a('spine', sph(.72, 18, 12), '#ffc81e', 0, 4.62, .86, { scale: [1.28, .47, .72] }); a('spine', box(1.96, .12, 1.98), '#1c1a18', 0, 4.32, .06); a('spine', box(1.98, .07, 1.98), '#2f8f3a', 0, 4.84, .06);
       a('spine', sph(.23, 16, 10), '#fffbe0', 0, 4.68, 1.36, { scale: [1, 1, .5] }); a('spine', tor(.23, .05), '#c9d0d8', 0, 4.68, 1.36, { m: 1 }); for (const e of [-1, 1]) { a('spine', sph(.09), '#ff7a1a', e * .56, 4.68, 1.2); a('spine', tor(.27, .12), INK, e * .98, 4.12, -.55, { rot: [0, 1.57, 0] }); a('spine', cyl(.17, .17, .1, 12), '#c9d0d8', e * 1.0, 4.12, -.55, { rot: [0, 0, 1.57], m: 1 }); a('chest', tube([[e * .5, 4.95, .5], [e * .5, 5.9, .5], [e * .46, 6.42, .05], [e * .5, 5.9, -.48], [e * .5, 4.95, -.5]], .06), '#1c1a18', 0, 0, 0); }

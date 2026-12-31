@@ -10,12 +10,17 @@ export const onAccount = f => { tell = f; };
 export function prepare() {
   return kit ||= (async () => {
     const [A, U] = await Promise.all([import(KIT + 'app.js'), import(KIT + 'auth.js')]), app = A.initializeApp(PROJECT), auth = U.getAuth(app);
-    U.onAuthStateChanged(auth, u => { const old = account.user?.id; account.user = u && { id: u.uid, name: u.displayName || 'Player' }; was.set(!!u); tell(account.user); if (u && u.uid !== old) greet(app, u).catch(e => console.warn('The player could not be stored:', e.code || e.message)); });
+    base = app; U.onAuthStateChanged(auth, u => { account.user = u && { id: u.uid, name: u.displayName || 'Player' }; was.set(!!u); tell(account.user); });
     await auth.authStateReady(); account.ready = true; return { U, auth };
   })().catch(e => { kit = null; throw e; });
 }
-/** The first login makes a page for the player in the database. */
-async function greet(app, u) { const F = await import(KIT + 'firestore.js'), at = F.doc(F.getFirestore(app), 'players', u.uid); if (!(await F.getDoc(at)).exists()) await F.setDoc(at, { name: u.displayName || 'Player', coins: 0, level: 1, wins: 0 }); }
+/** The page of a player in the database: players/ID with { name, coins, level, wins }. The small form of the database kit is enough for this, a quarter of the size. */
+let base = null, desk = null;
+const page = async id => { const F = await (desk ||= import(KIT + 'firestore-lite.js').catch(e => { desk = null; throw e; })); return { F, at: F.doc(F.getFirestore(base), 'players', id) }; };
+/** What is kept about the player, or null for somebody new. */
+export async function readPlayer(id) { const { F, at } = await page(id), d = await F.getDoc(at); return d.exists() ? d.data() : null; }
+/** Keeps the name. Somebody new also gets the other fields. */
+export async function keepPlayer(id, name, fresh) { const { F, at } = await page(id); await F.setDoc(at, fresh ? { name, coins: 0, level: 1, wins: 0 } : { name }, { merge: true }); }
 export async function login() { const { U, auth } = await prepare(), by = new U.GoogleAuthProvider(); by.setCustomParameters({ prompt: 'select_account' }); await U.signInWithPopup(auth, by); }
 export async function logout() { const { U, auth } = await prepare(); await U.signOut(auth); }
 /** What went wrong, in words for the player. */

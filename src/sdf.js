@@ -48,45 +48,51 @@ export function buildCreature(spec) {
   for (const p of prims) for (const [q, r] of p.e ? [[p.a, [p.r0, p.r0, p.r0]], [p.e, [p.r1, p.r1, p.r1]]] : [[p.a, p.tilt ? Array(3).fill(Math.max(...p.r)) : p.r]])
     for (let i = 0; i < 3; i++) { lo[i] = Math.min(lo[i], q[i] - r[i] - h * 2 - k * .3); hi[i] = Math.max(hi[i], q[i] + r[i] + h * 2 + k * .3); }
   const N = [0, 1, 2].map(i => Math.ceil((hi[i] - lo[i]) / h) + 1), [nx, ny, nz] = N, F = new Float32Array(nx * ny * nz);
-  const eval_ = (list, x, y, z) => { let d = 1e3; for (let i = 0; i < list.length; i++) { const e = dist(list[i], x, y, z), q = d - e, m = q < 0 ? k + q : k - q; d = q < 0 ? d : e; if (m > 0) d -= m * m / k * .25; } return d; };
+  // The parts of a block lie one after the other in one row of numbers, eleven places for each: this is asked for a million times while the game loads.
+  const row = list => { const A = new Float64Array(list.length * 11); list.forEach((p, i) => A.set(p.e ? [1, p.ax, p.ay, p.az, p.bx, p.by, p.bz, p.l2, p.r0, p.dr] : [0, p.ax, p.ay, p.az, p.ix, p.iy, p.iz, p.min, p.ct, p.st], i * 11)); A.list = list; return A; };
+  const one = (A, i, x, y, z) => { // the same as dist()
+    const px = x - A[i + 1], py = y - A[i + 2], pz = z - A[i + 3], X = A[i + 4], Y = A[i + 5], Z = A[i + 6];
+    if (A[i] === 1) { let t = (px * X + py * Y + pz * Z) / A[i + 7]; t = t < 0 ? 0 : t > 1 ? 1 : t; const u = px - X * t, v = py - Y * t, w = pz - Z * t; return Math.sqrt(u * u + v * v + w * w) - (A[i + 8] + A[i + 9] * t); }
+    const ct = A[i + 8], st = A[i + 9], a = px * X, b = (py * ct - pz * st) * Y, c = (py * st + pz * ct) * Z, k0 = Math.sqrt(a * a + b * b + c * c), d = a * X, e = b * Y, f = c * Z, k1 = Math.sqrt(d * d + e * e + f * f);
+    return k1 < 1e-6 ? -A[i + 7] : k0 * (k0 - 1) / k1; };
+  const eval_ = (A, x, y, z) => { let d = 1e3; for (let i = 0; i < A.length; i += 11) { const e = one(A, i, x, y, z), q = d - e, m = q < 0 ? k + q : k - q; d = q < 0 ? d : e; if (m > 0) d -= m * m / k * .25; } return d; };
   // Work in blocks: each keeps only the parts that can touch it, and empty blocks are skipped.
   const Q = 6, bn = N.map(n => Math.ceil(n / Q)), blocks = new Array(bn[0] * bn[1] * bn[2]), rad = Q * h * .87 + h * 2 + k; F.fill(1);
   for (let bz = 0; bz < bn[2]; bz++) for (let by = 0; by < bn[1]; by++) for (let bx = 0; bx < bn[0]; bx++) {
-    const cx = lo[0] + (bx * Q + Q / 2) * h, cy = lo[1] + (by * Q + Q / 2) * h, cz = lo[2] + (bz * Q + Q / 2) * h, list = prims.filter(p => far(p, cx, cy, cz) < rad);
+    const cx = lo[0] + (bx * Q + Q / 2) * h, cy = lo[1] + (by * Q + Q / 2) * h, cz = lo[2] + (bz * Q + Q / 2) * h, list = row(prims.filter(p => far(p, cx, cy, cz) < rad));
     blocks[bx + bn[0] * (by + bn[1] * bz)] = list; if (!list.length) continue;
     for (let z = bz * Q; z < Math.min(nz, bz * Q + Q); z++) for (let y = by * Q; y < Math.min(ny, by * Q + Q); y++) for (let x = bx * Q; x < Math.min(nx, bx * Q + Q); x++) F[x + nx * (y + ny * z)] = eval_(list, lo[0] + x * h, lo[1] + y * h, lo[2] + z * h);
   }
   const partsAt = (x, y, z) => blocks[Math.floor((x - lo[0]) / h / Q) + bn[0] * (Math.floor((y - lo[1]) / h / Q) + bn[1] * Math.floor((z - lo[2]) / h / Q))];
   const idx = new Int32Array(F.length).fill(-1), pos = [], ind = [], st = [1, nx, nx * ny];
-  const corner = [...Array(8)].map((_, i) => [i & 1, (i >> 1) & 1, i >> 2]);
+  const V = new Float64Array(8), CX = [0, 1, 0, 1, 0, 1, 0, 1], CY = [0, 0, 1, 1, 0, 0, 1, 1], CZ = [0, 0, 0, 0, 1, 1, 1, 1];
   for (let z = 0; z < nz - 1; z++) for (let y = 0; y < ny - 1; y++) for (let x = 0; x < nx - 1; x++) {
     const b = x + y * nx + z * nx * ny, sg = F[b] < 0, r1 = b + nx, r2 = b + nx * ny, r3 = r2 + nx; if (F[b + 1] < 0 === sg && F[r1] < 0 === sg && F[r1 + 1] < 0 === sg && F[r2] < 0 === sg && F[r2 + 1] < 0 === sg && F[r3] < 0 === sg && F[r3 + 1] < 0 === sg) continue; let mask = 0;
-    const v = corner.map(([i, j, l], n) => { const f = F[b + i + j * nx + l * nx * ny]; if (f < 0) mask |= 1 << n; return f; });
+    for (let n = 0; n < 8; n++) { const f = V[n] = F[b + CX[n] + CY[n] * nx + CZ[n] * nx * ny]; if (f < 0) mask |= 1 << n; }
     if (mask === 0 || mask === 255) continue;
     let sx = 0, sy = 0, sz = 0, n = 0;
-    for (let i = 0; i < 8; i++) for (const bit of [1, 2, 4]) { const j = i | bit; if (j === i || (v[i] < 0) === (v[j] < 0)) continue; const t = v[i] / (v[i] - v[j]), A = corner[i], B = corner[j]; sx += A[0] + (B[0] - A[0]) * t; sy += A[1] + (B[1] - A[1]) * t; sz += A[2] + (B[2] - A[2]) * t; n++; }
+    for (let i = 0; i < 8; i++) for (let bit = 1; bit < 8; bit <<= 1) { const j = i | bit; if (j === i || (V[i] < 0) === (V[j] < 0)) continue; const t = V[i] / (V[i] - V[j]); sx += CX[i] + (CX[j] - CX[i]) * t; sy += CY[i] + (CY[j] - CY[i]) * t; sz += CZ[i] + (CZ[j] - CZ[i]) * t; n++; }
     idx[b] = pos.length / 3; pos.push(lo[0] + (x + sx / n) * h, lo[1] + (y + sy / n) * h, lo[2] + (z + sz / n) * h);
   }
   for (let z = 1; z < nz - 1; z++) for (let y = 1; y < ny - 1; y++) for (let x = 1; x < nx - 1; x++) {
     const b = x + y * nx + z * nx * ny;
     for (let a = 0; a < 3; a++) {
       const s0 = F[b] < 0, s1 = F[b + st[a]] < 0; if (s0 === s1) continue;
-      const u = st[(a + 1) % 3], w = st[(a + 2) % 3], q = [idx[b - u - w], idx[b - w], idx[b], idx[b - u]];
-      if (q.some(i => i < 0)) continue;
-      if (s0) ind.push(q[0], q[1], q[2], q[0], q[2], q[3]); else ind.push(q[0], q[2], q[1], q[0], q[3], q[2]);
+      const u = st[(a + 1) % 3], w = st[(a + 2) % 3], q0 = idx[b - u - w], q1 = idx[b - w], q2 = idx[b], q3 = idx[b - u];
+      if (q0 < 0 || q1 < 0 || q2 < 0 || q3 < 0) continue;
+      if (s0) ind.push(q0, q1, q2, q0, q2, q3); else ind.push(q0, q2, q1, q0, q3, q2);
     }
   }
   const nv = pos.length / 3, nor = new Float32Array(nv * 3), col = new Float32Array(nv * 3), glow = new Float32Array(nv), si = new Uint16Array(nv * 4), sw = new Float32Array(nv * 4);
-  const names = Object.keys(bones), bi = Object.fromEntries(names.map((n, i) => [n, i])), W = new Float32Array(names.length), c = new THREE.Color();
+  const names = Object.keys(bones), bi = Object.fromEntries(names.map((n, i) => [n, i])), W = new Float32Array(names.length), T = [0, 0, 0, 0], c = new THREE.Color(); for (const p of prims) p.at = bi[p.b];
   for (let i = 0; i < nv; i++) {
-    const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2], e = h * .6, near = partsAt(x, y, z), field = (x, y, z) => eval_(near, x, y, z);
-    let gx = field(x + e, y, z) - field(x - e, y, z), gy = field(x, y + e, z) - field(x, y - e, z), gz = field(x, y, z + e) - field(x, y, z - e); const gl = Math.hypot(gx, gy, gz) || 1; gx /= gl; gy /= gl; gz /= gl;
-    nor.set([gx, gy, gz], i * 3); W.fill(0); let tw = 0, r = 0, g = 0, b = 0, gw = 0;
-    for (const p of near) { const d = dist(p, x, y, z), w = Math.exp(-Math.max(d + h, 0) / (h * .55)); r += p.c.r * w; g += p.c.g * w; b += p.c.b * w; gw += p.glow * w; tw += w; W[bi[p.b]] += Math.exp(-Math.max(d + h, 0) / (k * .45 + h)); }
+    const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2], e = h * .6, near = partsAt(x, y, z), parts = near.list;
+    let gx = eval_(near, x + e, y, z) - eval_(near, x - e, y, z), gy = eval_(near, x, y + e, z) - eval_(near, x, y - e, z), gz = eval_(near, x, y, z + e) - eval_(near, x, y, z - e); const gl = Math.hypot(gx, gy, gz) || 1; gx /= gl; gy /= gl; gz /= gl;
+    nor[i * 3] = gx; nor[i * 3 + 1] = gy; nor[i * 3 + 2] = gz; W.fill(0); let tw = 0, r = 0, g = 0, b = 0, gw = 0;
+    for (let n = 0; n < parts.length; n++) { const p = parts[n], d = one(near, n * 11, x, y, z), w = Math.exp(-Math.max(d + h, 0) / (h * .55)); r += p.c.r * w; g += p.c.g * w; b += p.c.b * w; gw += p.glow * w; tw += w; W[p.at] += Math.exp(-Math.max(d + h, 0) / (k * .45 + h)); }
     c.setRGB(r / tw, g / tw, b / tw); if (spec.paint) spec.paint(c, x, y, z, gx, gy, gz);
-    const m = 1 + noise(x * 9 / spec.size + 40, (y + z) * 9 / spec.size + 40) * .14; col.set([c.r * m, c.g * m, c.b * m], i * 3); glow[i] = gw / tw;
-    const top = []; let s = 0; for (let n = 0; n < 4; n++) { let j = 0; for (let q = 1; q < W.length; q++) if (W[q] > W[j]) j = q; top.push([j, W[j]]); s += W[j]; W[j] = 0; } s ||= 1;
-    top.forEach(([j, w], n) => { si[i * 4 + n] = j; sw[i * 4 + n] = w / s; });
+    const m = 1 + noise(x * 9 / spec.size + 40, (y + z) * 9 / spec.size + 40) * .14; col[i * 3] = c.r * m; col[i * 3 + 1] = c.g * m; col[i * 3 + 2] = c.b * m; glow[i] = gw / tw;
+    let s = 0; for (let n = 0; n < 4; n++) { let j = 0; for (let q = 1; q < W.length; q++) if (W[q] > W[j]) j = q; T[n] = W[j]; si[i * 4 + n] = j; s += W[j]; W[j] = 0; } s ||= 1; for (let n = 0; n < 4; n++) sw[i * 4 + n] = T[n] / s;
   }
   const geo = new THREE.BufferGeometry(); geo.setIndex(ind);
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3));

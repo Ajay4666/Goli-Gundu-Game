@@ -1,6 +1,6 @@
 # Goli Gundu (கோலி குண்டு)
 
-A 3D game of village marbles for the browser. Play against the computer, or online with friends in a room. Choose from 40 characters, 20 boys and 20 girls, all dressed up (a robot, a king, a traffic light, a girl caught by a fish and others), 56 marbles (16 of them jokes: faces and food) and five places: the village, the beach, the tea stall, the school and a clearing in the Amazon forest. Play alone against everybody, or in two teams: 2 v 2, 3 v 3, 4 v 4, 5 v 5, or 10 v 10 in a room.
+A 3D game of village marbles for the browser. Play against the computer, or online with friends in a room. Choose from 41 characters, 21 boys and 20 girls, all dressed up (a robot, a king, a traffic light, a girl caught by a fish and others), 56 marbles (16 of them jokes: faces and food) and five places: the village, the beach, the tea stall, the school and a clearing in the Amazon forest. Play alone against everybody, or in two teams: 2 v 2, 3 v 3, 4 v 4, 5 v 5, or 10 v 10 in a room.
 
 ## Play
 
@@ -63,6 +63,10 @@ The white line shows only the start of the path, and never reach another marble.
 
 After **Play** the game asks: **Login with Gmail** or **Play as guest**. Guests play against the computer and with friends in rooms. Invitation links go straight to the room without asking.
 
+One name is used everywhere: against the computer, in rooms and online. Changing it in the room changes it in all places. With Gmail it is kept in the database (`players/ID`, field `name`) and comes back on every device after the login. **Change** switches between the account and playing as a guest, without logging out.
+
+The rules of the database must let a player read and write their own page: `match /players/{id} { allow read, write: if request.auth != null && request.auth.uid == id; }`
+
 **Online battle** (automatic matches, 1 v 1 to 5 v 5) and the **Leaderboard** (broken marbles and points for each kind of match) are visible but say **Coming soon**. Guests see **Login to join the battle** there.
 
 The login uses Firebase (`src/account.js`). Every address the game runs on must be listed in the Firebase console under **Authentication, Settings, Authorized domains**. `localhost` is there already; the live address has to be added once. When the leaderboard opens, the points should be written by the game server, not by the browser: a browser can send any number.
@@ -84,7 +88,7 @@ Run `npm install` once, then `npm run build` after each change.
 | `src/ai.js` | How well the computer plays (`SKILL`) |
 | `src/marble.js` | Marble designs (`LOOKS`) and their names. `src/marbles.webp` holds their pictures in the same order. |
 | `src/jokes.js` | The painted marbles: faces and food. |
-| `src/people.js` | The 40 characters: names, a funny line, clothes, hair, and what they wear (`wear`). `src/portraits.webp` holds their pictures in the same order. |
+| `src/people.js` | The 41 characters: names, a funny line, clothes, hair, and what they wear (`wear`). `src/portraits.webp` holds their pictures in the same order. |
 | `src/fancy.js`, `src/costumes.js` | Crowns, helmets, capes, the duck and the other things people wear |
 | `src/lesson.js`, `src/court.webp`, `src/hands.webp` | How to play: a film with a sample hand, five steps, one version for fingers and one for mouse and keys |
 | `src/show.js` | The living preview while choosing a character and a marble |
