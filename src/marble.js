@@ -9,7 +9,7 @@ export const sunWay = u => { const k = Math.sin(Math.PI * u); return SUN.set(-.7
 export const SUN0 = Math.atan2(-.3, -.78);
 const geo = new THREE.SphereGeometry(R, 40, 28), C = c => new THREE.Color(c);
 /** What the glass mirrors: a warm sky, the sand and the sun. */
-export const ENV = `uniform float uNight; vec3 env(vec3 d){ vec3 sky=mix(vec3(1.,.80,.55),vec3(.36,.60,.86),smoothstep(0.,.65,d.y)); vec3 sand=vec3(.66,.40,.20)*(.55+.45*smoothstep(-1.,0.,d.y)); vec3 c=mix(sand,sky,smoothstep(-.05,.05,d.y)); c+=vec3(1.,.85,.6)*pow(max(dot(d,sun),0.),24.)*1.2; if(uNight>.0){ vec3 a=vec3(abs(d.x),d.y,d.z); /* at night: a dark sky, the lamps, and the coloured lights of the street */ float s=atan(d.x,-d.z)*9.; vec3 k=mix(vec3(.26,.17,.11)*(.5+.5*smoothstep(-1.,0.,d.y)),mix(vec3(.16,.13,.24),vec3(.03,.045,.12),smoothstep(0.,.6,d.y)),smoothstep(-.05,.05,d.y));
+export const ENV = `uniform float uNight, uEnvOn; uniform samplerCube tEnv; vec3 env(vec3 d){ if(uEnvOn>.5) /* the real place, from env.js */ return min(textureLod(tEnv,d,1.).rgb,vec3(9.))*1.1+vec3(1.,.85,.6)*pow(max(dot(d,sun),0.),40.)*(1.-uNight)*.9; vec3 sky=mix(vec3(1.,.80,.55),vec3(.36,.60,.86),smoothstep(0.,.65,d.y)); vec3 sand=vec3(.66,.40,.20)*(.55+.45*smoothstep(-1.,0.,d.y)); vec3 c=mix(sand,sky,smoothstep(-.05,.05,d.y)); c+=vec3(1.,.85,.6)*pow(max(dot(d,sun),0.),24.)*1.2; if(uNight>.0){ vec3 a=vec3(abs(d.x),d.y,d.z); /* at night: a dark sky, the lamps, and the coloured lights of the street */ float s=atan(d.x,-d.z)*9.; vec3 k=mix(vec3(.26,.17,.11)*(.5+.5*smoothstep(-1.,0.,d.y)),mix(vec3(.16,.13,.24),vec3(.03,.045,.12),smoothstep(0.,.6,d.y)),smoothstep(-.05,.05,d.y));
     k+=vec3(1.,.72,.38)*(pow(max(dot(a,vec3(.72,.55,-.42)),0.),90.)+pow(max(dot(a,vec3(.72,.55,.42)),0.),90.))*5.+(.5+.5*cos(floor(s)*2.4+vec3(0.,2.1,4.2)))*smoothstep(.10,.03,abs(d.y-.13))*smoothstep(.5,.2,abs(fract(s)-.5))*.55; c=mix(c,k,uNight); } return c; }`;
 // kind 0: cat's eye vanes, 1: milky with bands, 2: soda-bottle glass with bubbles, 3: china with spots, 4: stars in dark glass, 5: beach ball, 6: a rainbow ribbon,
 // 7: an eye, 9: a face, 11: glowing cracks, 13: watermelon, 15: metal, 17: football, 19: a painted joke (jokes.js). Odd ones are solid. The order must stay: marbles.webp and saved choices follow it.
@@ -43,7 +43,7 @@ export const NAMES = ['Fire Cat', 'Blue Cat', 'Soda Glass', 'Parrot', 'Candy Can
 export function marble([kind, a, b, tint, name]) {
   const solid = kind % 2 === 1;
   const m = new THREE.ShaderMaterial({
-    uniforms: { cA: { value: C(a) }, cB: { value: C(b) }, tint: { value: C(tint) }, sun: { value: SUN }, inv: { value: new THREE.Matrix3() }, kind: { value: kind }, hurt: { value: 0 }, uNight: AIR.uNight, seed: { value: Math.random() * 9 }, map: { value: name ? joke(name, a) : null } },
+    uniforms: { cA: { value: C(a) }, cB: { value: C(b) }, tint: { value: C(tint) }, sun: { value: SUN }, inv: { value: new THREE.Matrix3() }, kind: { value: kind }, hurt: { value: 0 }, uNight: AIR.uNight, tEnv: AIR.tEnv, uEnvOn: AIR.uEnvOn, seed: { value: Math.random() * 9 }, map: { value: name ? joke(name, a) : null } },
     vertexShader: 'varying vec3 n,w; void main(){ n=normalize(mat3(modelMatrix)*normal); vec4 q=modelMatrix*vec4(position,1.); w=q.xyz; gl_Position=projectionMatrix*viewMatrix*q; }',
     fragmentShader: `varying vec3 n,w; uniform vec3 cA,cB,tint,sun; uniform mat3 inv; uniform float kind,seed,hurt; uniform sampler2D map;
       vec3 h33(vec3 p){ return fract(sin(vec3(dot(p,vec3(12.9,78.2,37.7)),dot(p,vec3(39.3,11.1,83.2)),dot(p,vec3(73.1,52.2,9.1))))*43758.5); }
@@ -52,7 +52,7 @@ export function marble([kind, a, b, tint, name]) {
       ${ENV}
       void main(){ vec3 N=normalize(n), V=normalize(w-cameraPosition), rd=refract(V,N,1./1.5); float c=-dot(rd,N), L=2.*c; vec3 ex=N+rd*L;
         vec3 o=inv*N, d=inv*rd; vec4 acc=vec4(0.); float lit=.62+.5*max(dot(N,sun),0.)+.25*max(dot(ex,-sun),0.);
-        if(kind>.5&&kind<1.5){ float t=o.y*2.2+sin(o.x*3.+seed)*.5+sin(o.z*4.+o.y*3.)*.35; float s=smoothstep(.25,.5,abs(fract(t*.6+seed)-.5)*1.6); acc=vec4(mix(cA,cB,s)*(.35+.85*max(dot(N,sun),0.)+.22*(N.y*.5+.5)),1.); }
+        if(kind>.5&&kind<1.5){ float t=o.y*2.2+sin(o.x*3.+seed)*.5+sin(o.z*4.+o.y*3.)*.35; float s=smoothstep(.25,.5,abs(fract(t*.6+seed)-.5)*1.6); acc=vec4(mix(cA,cB,s)*(.35+.85*max(dot(N,sun),0.)+.22*(N.y*.5+.5))+mix(cA,cB,s)*mix(cA,cB,s)*.34*smoothstep(-.9,.25,dot(N,sun))*(1.-max(dot(N,sun),0.)),1.); /* light goes some way into milky glass */ }
         else if(kind>4.5&&mod(kind,2.)>.5){ float sh=.35+.85*max(dot(N,sun),0.)+.22*(N.y*.5+.5); vec3 k=cA; float fr=smoothstep(.0,.9,o.z), glowing=0.;
           if(kind<6.){ float t=fract(atan(o.x,o.z)/6.2832*6.+.02), j=mod(floor(atan(o.x,o.z)/6.2832*6.+.02),3.); k=j<.5?cA:j<1.5?cB:tint; k=mix(k,vec3(1.),smoothstep(.93,.95,abs(o.y))); k*=1.-.35*smoothstep(.03,.0,min(t,1.-t)); }
           else if(kind<8.){ float r=acos(clamp(o.z,-1.,1.)), a=atan(o.y,o.x); float vein=smoothstep(.09,.0,abs(sin(a*7.+sin(r*9.+a*3.)*.7))*r*.5)*smoothstep(.7,1.5,r); k=mix(cB,vec3(.85,.12,.1),vein*.75); float ir=smoothstep(.60,.57,r); vec3 iris=cA*(.55+.6*r+.35*abs(sin(a*19.))); iris*=1.-.7*smoothstep(.48,.57,r); k=mix(k,iris,ir); k=mix(k,vec3(.01),smoothstep(.27,.24,r)); k=mix(k,vec3(1.4),smoothstep(.12,.09,length(o.xy-vec2(-.17,.2)))*step(0.,o.z)); }

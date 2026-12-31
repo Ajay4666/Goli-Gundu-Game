@@ -2,6 +2,7 @@
 // and skinned to a small skeleton, all at load time.
 import * as THREE from 'three';
 import { clamp, noise } from './util.js';
+import { AIR } from './wind.js';
 const C = c => new THREE.Color(c);
 
 export function expand(spec) {
@@ -107,7 +108,7 @@ export function furMaterial({ glow = '#ffffff', sparkle = 0, rough = .8, size = 
   glsl = glsl.replace(/vec3\((\d\.\d{4}),(\d\.\d{4}),(\d\.\d{4})\)/g, (_, r, g, b) => { const n = 'uOwn' + Object.keys(own).length; own[n] = { value: new THREE.Vector3(+r, +g, +b) }; names += `uniform vec3 ${n};`; return n; }); // the colours of one person are values, not part of the program: so all people share it, and nothing has to be built in the middle of a game
   m.userData.u = { uGlow: { value: C(glow) }, uFlash: { value: 0 }, uIce: { value: 0 }, uPulse: { value: 1 }, ...own };
   m.userData.patch = u => s => {
-    Object.assign(s.uniforms, u);
+    Object.assign(s.uniforms, u, { tEnv: AIR.tEnv, uEnvOn: AIR.uEnvOn });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float glow; varying float vGlow; varying vec3 vBind;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlow=glow; vBind=position;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
       varying float vGlow; varying vec3 vBind; uniform vec3 uGlow; uniform float uFlash,uIce,uPulse; ${names}
@@ -122,7 +123,11 @@ export function furMaterial({ glow = '#ffffff', sparkle = 0, rough = .8, size = 
       ${skin ? 'float pk=1.-smoothstep(5.,11.,length(vViewPosition)); if(pk>0.){ float p0=fb; normal=normalize(normal+vec3(fa-.5,fb-.5,0.)*.10*pk); diffuseColor.rgb*=1.+((fb-.5)*.10+(fa-.5)*.08)*pk; roughnessFactor=clamp(roughnessFactor-.06+(p0-.5)*.18,.3,1.); }' : ''}`)
       .replace('#include <lights_fragment_end>', skin ? `#include <lights_fragment_end>
       #if NUM_DIR_LIGHTS > 0
-      { float nl=dot(normal,directionalLights[0].direction); reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.,.44,.28)*directionalLights[0].color*RECIPROCAL_PI*.20*smoothstep(-.45,.05,nl)*smoothstep(.55,.0,nl); }
+      { float nl=dot(normal,directionalLights[0].direction); reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.,.44,.28)*directionalLights[0].color*RECIPROCAL_PI*.26*smoothstep(-.5,.05,nl)*smoothstep(.55,.0,nl);
+        float th=pow(clamp(1.-dot(normal,geometryViewDir),0.,1.),2.), bk=pow(clamp(dot(-geometryViewDir,normalize(directionalLights[0].direction+normal*.35)),0.,1.),3.); reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.25,.36,.20)*directionalLights[0].color*RECIPROCAL_PI*bk*(.12+.7*th); /* ears, fingers and edges shine red when the sun is behind them */ }
+      #endif
+      #if NUM_POINT_LIGHTS > 0
+      for(int i=0;i<NUM_POINT_LIGHTS;i++){ vec3 pc=pointLights[i].color; if(pc.r>0.){ vec3 lv=pointLights[i].position-geometryPosition; float ld=length(lv), pl=dot(normal,lv/ld); reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.,.40,.24)*pc*getDistanceAttenuation(ld,pointLights[i].distance,pointLights[i].decay)*RECIPROCAL_PI*.22*smoothstep(-.5,.05,pl)*smoothstep(.55,.0,pl); } }
       #endif` : '#include <lights_fragment_end>')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       float rim=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);

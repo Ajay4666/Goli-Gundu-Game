@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 const u = value => ({ value });
 /** dir: where the wind blows to; wind 0..1; way: how far the air has moved; time; sand: how much sand is flying; wet 0..1; rain 0..1; cloud 0..1; shine: what a wet surface mirrors; night 0..1; lamp: where the four street lamps shine. */
-export const AIR = { uWd: u(new THREE.Vector2(1, 0)), uWv: u(.15), uWp: u(0), uWt: u(0), uSnd: u(0), uWet: u(0), uRain: u(0), uCloud: u(.15), uShine: u(new THREE.Color('#9fc0dc')), uNight: u(0), uLamp: u([0, 1, 2, 3].map(() => new THREE.Vector4(0, 9, 0, 1))) };
+export const AIR = { uWd: u(new THREE.Vector2(1, 0)), uWv: u(.15), uWp: u(0), uWt: u(0), uSnd: u(0), uWet: u(0), uRain: u(0), uCloud: u(.15), uShine: u(new THREE.Color('#9fc0dc')), uNight: u(0), tEnv: u(null), uEnvOn: u(0), uLamp: u([0, 1, 2, 3].map(() => new THREE.Vector4(0, 9, 0, 1))) };
 export const PARS = 'uniform vec2 uWd; uniform float uWv, uWp, uWt, uSnd, uWet, uRain, uCloud, uNight; uniform vec3 uShine; uniform vec4 uLamp[4];\n';
 /** How each kind of plant gives way. 1: grass, held at the ground. 2: leaves of a tree or a bush. 3: a palm crown, held in the middle. 4: cloth or paper, held at the top. */
 const HOLD = { 1: 'q.y*q.y*.62', 2: '.22+.5*smoothstep(3.,20.,w.y)', 3: 'min(1.6,dot(q.xz,q.xz)/46.)', 4: '.3' };

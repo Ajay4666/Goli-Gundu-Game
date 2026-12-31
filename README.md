@@ -84,6 +84,7 @@ Run `npm install` once, then `npm run build` after each change.
 | `src/face.js` | Faces: the moods (`MOODS`), and which of them come by themselves as a marble gets damaged (`IDLE`) |
 | `src/weather.js`, `src/wind.js` | How wind, flying sand, rain and water look. Which weather comes, and how often, is in `SKIES`, `WINDY` and `RAINY` in `src/rules.js`. |
 | `src/night.js` | Night: the street lamps, strings of bulbs, and the wet ground as a mirror |
+| `src/env.js` | The light of the real surroundings: a small HDR picture of the place that glass, metal, wet walls and skin mirror |
 | `src/bazaar.js` | The bazaar: houses built from parts, shining boards, traffic |
 | `src/beach.js`, `src/school.js`, `src/tea.js`, `src/amazon.js`, `src/props.js` | The beach, the school, the tea stall, the Amazon forest, and things they share. Where marbles bounce and where fights happen is in `MAPS` in `src/physics.js`. |
 | `src/main.js`, `src/style.css` | Controls, camera, menus |
@@ -100,7 +101,7 @@ A player who leaves an online match, or closes the browser, keeps the place for 
 
 ## Day, night and picture quality
 
-"Light" (day or night) and "Graphics" stand on the page after **Play** and in the match menu. Both are only for the own screen, so friends in one room may choose differently. The bazaar is always lit at night, with a fine rain that is only seen: marbles roll there as on dry ground until it really rains in the match (`air` in `src/main.js`).
+"Graphics" stands on the page after **Play** and in the match menu. Against the computer you choose it for yourself (it begins as Auto). In a room only the host chooses it, in the room page or in the match menu, and everybody in the room gets the same (`gfx` of the room in `server.mjs`). "Auto" fits the picture to each device. All places are played by day; only the bazaar is a night market (`nightAt` in `src/main.js`), with a fine rain that is only seen: marbles roll there as on dry ground until it really rains in the match (`air` in `src/main.js`).
 
 `AIR.uNight` (`src/wind.js`) goes from 0 to 1 and turns everything at once: sky, lamps, windows (`LIT` in `src/world.js`), glass, rain. When the ground is wet, `makeMirror` draws the scene a second time upside down with fewer pixels, and the ground shows it: sharp in puddles, as long streaks elsewhere. Things on the layer `DRY` are left out of it. The beams under the lamps are in `src/look.js`.
 
@@ -119,6 +120,8 @@ The small stones on the court fly away when a marble hits them, and a big one sl
 ## Sound
 
 `src/look.js` is the last step of every picture: soft dark where things touch, a glow round very bright spots, smooth edges, sharpening and colour. It also holds the fine detail of walls, wood, stone and leaves (`grain`, `glowLeaf`). `level` 2 is everything, 1 leaves out the contact shading (phones start here), 0 only smooths and colours; the game steps down by itself when a device is too slow. `scale` is the part of the screen's pixels that is really drawn; the rest is filled in with crisp edges. `warm` draws everything once before a match, so that nothing has to be prepared in the middle of a fight.
+
+`extra` 2 adds what only fast computers get: soft wide shadows (`wide` in the shadow code of `src/main.js`), shafts of sunlight (`sunM`) and a finer mirror; 1 keeps the mirror and the lamp beams, 0 none of them. `moveM` smears only what is really fast: rolling marbles and, a little, the swinging camera, never while a player aims. Every place has its own colours in `GRADE` (`src/main.js`). In `grain` each surface has a roughness, and materials with `userData.paint` get more: `'brick'` for fallen plaster, `'metal'` for rust, mud and scratches.
 
 `src/audio.js` makes every sound. Each place has its own air: palms, koel and a temple bell in the village; waves and gulls on the beach; leaves, children and the school bell at school; glasses, a bus horn and crows at the tea stall; macaws, frogs, far howler monkeys and falling water in the forest. Marbles, sand, stones, wood and clapping are worked out as short knocks and grains (`make()`), not as notes. `AIR` sets how strong the wind and the sea are.
 

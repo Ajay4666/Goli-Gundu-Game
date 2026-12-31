@@ -26,7 +26,7 @@ const rooms = new Map(), send = (ws, m) => ws?.readyState === 1 && ws.send(JSON.
 const clean = (v, n) => String(v ?? '').replace(/[^\p{L}\p{M}\p{N} _.-]/gu, '').trim().slice(0, n), num = (v, a, b) => Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : a;
 const live = r => !!r.G && !r.G.over, limit = r => r.size ? r.size * 2 : SEATS, persons = r => r.seats.filter(s => !s.bot), inTeam = (r, t) => persons(r).filter(s => s.team === t).length;
 /** The host is who opened the room, also while they are offline in a match. Somebody else gets it only by asking (see petition), or when the host has no place in the room any more. */
-const host = r => { let i = r.seats.findIndex(s => s.key && s.key === r.boss); if (i < 0) { i = r.seats.findIndex(s => s.ws); if (i >= 0) r.boss = r.seats[i].key; } return i; }, lobby = r => all(r, i => ({ t: 'room', code: r.code, you: i, host: host(r), kind: r.kind, goal: r.goal, map: r.map, size: r.size, teams: r.teams, open: r.open, limit: limit(r), playing: live(r), ask: asked(r), lan: lanIP() && `http://${lanIP()}:${port}`, players: (live(r) ? r.seats : persons(r)).map(s => ({ name: s.name, look: s.look, char: s.char, on: !!s.ws || !!s.bot, bot: s.bot, cut: s.cut, team: r.size && (live(r) || r.teams === 'pick') ? s.team : null })) }));
+const host = r => { let i = r.seats.findIndex(s => s.key && s.key === r.boss); if (i < 0) { i = r.seats.findIndex(s => s.ws); if (i >= 0) r.boss = r.seats[i].key; } return i; }, lobby = r => all(r, i => ({ t: 'room', code: r.code, you: i, host: host(r), kind: r.kind, goal: r.goal, map: r.map, size: r.size, teams: r.teams, open: r.open, gfx: r.gfx, limit: limit(r), playing: live(r), ask: asked(r), lan: lanIP() && `http://${lanIP()}:${port}`, players: (live(r) ? r.seats : persons(r)).map(s => ({ name: s.name, look: s.look, char: s.char, on: !!s.ws || !!s.bot, bot: s.bot, cut: s.cut, team: r.size && (live(r) || r.teams === 'pick') ? s.team : null })) }));
 /** Everybody without a place in a team goes to the smaller one. With random teams nobody has a place before the match. */
 function deal(r) { for (const s of persons(r)) if (!r.size || r.teams === 'random') s.team = null; if (r.size && r.teams === 'pick') { const n = [0, 0]; for (const s of persons(r)) if (s.team != null && n[s.team] < r.size) n[s.team]++; else s.team = null; for (const s of persons(r)) if (s.team == null) n[s.team = n[1] < n[0] ? 1 : 0]++; } }
 /** Random teams, and computer players on the empty places. */
@@ -147,7 +147,7 @@ wss.on('connection', ws => {
       if (q.G && !q.G.over) return send(ws, { t: 'no', why: 'That match has already started. If you were playing in it, type the same name as before. New players can join when it ends.' }); return enter(q, m, ws);
     }
     if (me < 0) return; const G = r.G, on = live(r);
-    if (m.t === 'set' && me === host(r) && !on) { set(r, m); return lobby(r); }
+    if (m.t === 'set' && me === host(r)) { look(r, m); if (!on) set(r, m); return lobby(r); } // the graphics may also change during a match
     if (m.t === 'team' && !on && r.size && r.teams === 'pick' && (m.team === 0 || m.team === 1)) { // choose a team; the host can also move the others, and a full team then gives somebody back
       const who = me === host(r) && Number.isInteger(m.who) ? m.who : me, s = persons(r)[who]; if (!s || s.team === m.team) return; if (inTeam(r, m.team) >= r.size) { if (me !== host(r)) return send(ws, { t: 'note', text: 'That team is full. The host can swap players.' }); persons(r).findLast(q => q.team === m.team).team = s.team; } s.team = m.team; return lobby(r);
     }
@@ -165,8 +165,10 @@ wss.on('connection', ws => {
   });
   ws.on('close', () => { clearInterval(calm); drop(ws); });
 });
-function create(ws, m) { if (nameless(m, ws)) return; const q = { code: newCode(), seats: [], kind: 'hole', goal: 30, map: 'village', size: 0, teams: 'pick', open: false, G: null, seq: 0 }; set(q, m); q.seats.push(person(q, m, ws)); deal(q); rooms.set(q.code, q); sit(q, 0, ws); }
+function create(ws, m) { if (nameless(m, ws)) return; const q = { code: newCode(), seats: [], kind: 'hole', goal: 30, map: 'village', size: 0, teams: 'pick', open: false, gfx: 'auto', G: null, seq: 0 }; set(q, m); q.seats.push(person(q, m, ws)); deal(q); rooms.set(q.code, q); sit(q, 0, ws); }
 function enter(q, m, ws) { if (nameless(m, ws)) return; q.seats = q.seats.filter(s => s.ws); if (q.seats.length >= limit(q)) return send(ws, { t: 'no', why: `That room is full (${limit(q)} players)` }); q.G = null; q.seats.push(person(q, m, ws)); deal(q); sit(q, q.seats.length - 1, ws); }
+/** The graphics are the same for everybody in the room; only the host chooses them. */
+function look(r, m) { if (['auto', 'low', 'medium', 'high'].includes(m.gfx)) r.gfx = m.gfx; }
 function set(r, m) {
   if (typeof m.map === 'string' && Object.hasOwn(MAPS, m.map)) r.map = m.map; if (typeof m.open === 'boolean') r.open = m.open; if (m.teams === 'pick' || m.teams === 'random') r.teams = m.teams;
   if (ROOM_SIZES.includes(m.size) && (!m.size || m.size * 2 >= persons(r).length)) r.size = m.size; // never too small for the people who are already here

@@ -59,7 +59,7 @@ export function smallHand(pose, material) {
   cache[pose] ||= (() => { const g = buildCreature({ size: 1, cell: .044, k: .035, bones: { root: [null, 0, 0, 0] }, prims: flesh(pose, '#ffffff').out }); let m; g.traverse(o => { if (o.isMesh) m = o.geometry; }); m.deleteAttribute('skinIndex'); m.deleteAttribute('skinWeight'); return m; })();
   const o = new THREE.Mesh(cache[pose], material); o.castShadow = true; return o;
 }
-export const skinMaterial = S => { const m = furMaterial({ rough: .58, fur: .05, size: 1, glow: '#5a2210' }); m.color.set(S); return m; };
+export const skinMaterial = S => { const m = furMaterial({ rough: .58, fur: .05, size: 1, skin: 1, glow: '#5a2210' }); m.color.set(S); return m; };
 
 /** Your own two hands. The origin is the ground under the marble, +z the way it will go. `userData.dress` gives them a skin and shirt colour. */
 export function makeHand(skin = '#8a5232', cloth = '#c81e5b') {
