@@ -14,7 +14,7 @@ Double-click `index.html`. No internet or server is needed. Chrome, Edge and Fir
 4. Everyone gets a character and can change it, then picks a marble. Picking the marble makes them ready. Nobody can take a character or marble that another player has.
 5. The host picks the place, the game and the teams, and presses **Start**.
 
-**Random match** needs no code: it puts you in any open room that is waiting for players, or opens one. A room made with **Create a room** stays private until the host turns on **Anyone, by random match**.
+**Random match** (only for players logged in with Gmail) needs no code: it puts you in any open room that is waiting for players, or opens one. A room made with **Create a room** stays private until the host turns on **Anyone, by random match**.
 
 **Teams.** With *Choose your team* everybody taps **Join** on Red or Blue, and the host can move the others. With *Random teams* everybody is mixed when the match starts. The computer plays the empty places, and at least 2 real players are needed. The points of a team count together. Hitting a marble of your own team counts for nothing and does no damage. A team loses when all its marbles are broken.
 
@@ -59,6 +59,14 @@ The blue bar is strength: every move uses some and it comes back. The gold bar f
 
 The white line shows only the start of the path, and never reach another marble.
 
+## Gmail login, online battle and leaderboard
+
+After **Play** the game asks: **Login with Gmail** or **Play as guest**. Guests play against the computer and with friends in rooms. Invitation links go straight to the room without asking.
+
+**Online battle** (automatic matches, 1 v 1 to 5 v 5) and the **Leaderboard** (broken marbles and points for each kind of match) are visible but say **Coming soon**. Guests see **Login to join the battle** there.
+
+The login uses Firebase (`src/account.js`). Every address the game runs on must be listed in the Firebase console under **Authentication, Settings, Authorized domains**. `localhost` is there already; the live address has to be added once. When the leaderboard opens, the points should be written by the game server, not by the browser: a browser can send any number.
+
 ## Change the game
 
 Run `npm install` once, then `npm run build` after each change.
@@ -99,9 +107,21 @@ Removing and a new host are in the match menu (`petition` and `counted` in `serv
 
 A player who leaves an online match, or closes the browser, keeps the place for as long as the match goes on. Their turns are left out. To come back: press "Go back in" on the page after **Play**, or type the room code with the same name as before (this also works from another phone). If everybody is away for two minutes the room closes.
 
+## The start
+
+`index.html` carries a tiny soft picture of the street, so nobody sees an empty page. `boot()` in `src/main.js` then goes in the order the player needs: Play works first, then the street appears, then the players, and at last what only a fight needs (`view.prepare` lets the graphics chip begin, `view.ready` waits without holding up the page). `npm run build` (`build.mjs`) puts pictures and letters into `assets/`, each with a new name when it changes. `server.mjs` sends everything compressed, and the page names the version of `game.js` and `game.css` it needs, so a browser keeps them until there is a new one.
+
+## Where a player stands
+
+A marble can stop anywhere, also beside a pot, a wall or a tree. `src/stand.js` looks at a place once from above and notes what stands where; then other players squat beside the thing, and your own eyes come nearer, bend over it or step to the side. The marble and the shot stay the same.
+
+## Bots in a room
+
+Without teams the host can give free places to bots, one by one or all of them (`bots` of the room in `server.mjs`). A friend who comes in always gets a place before a bot. With teams the computer plays every empty place.
+
 ## Day, night and picture quality
 
-"Graphics" stands on the page after **Play** and in the match menu. Against the computer you choose it for yourself (it begins as Auto). In a room only the host chooses it, in the room page or in the match menu, and everybody in the room gets the same (`gfx` of the room in `server.mjs`). "Auto" fits the picture to each device. All places are played by day; only the bazaar is a night market (`nightAt` in `src/main.js`), with a fine rain that is only seen: marbles roll there as on dry ground until it really rains in the match (`air` in `src/main.js`).
+"Light" (day or night) and "Graphics" stand on the page after **Play** and in the match menu. Against the computer you choose them for yourself (they begin as Day and Auto). In a room only the host chooses them, in the room page or in the match menu, and everybody in the room gets the same (`time` and `gfx` of the room in `server.mjs`). "Auto" fits the picture to each device. The bazaar is always lit at night, with a fine rain that is only seen: marbles roll there as on dry ground until it really rains in the match (`air` in `src/main.js`).
 
 `AIR.uNight` (`src/wind.js`) goes from 0 to 1 and turns everything at once: sky, lamps, windows (`LIT` in `src/world.js`), glass, rain. When the ground is wet, `makeMirror` draws the scene a second time upside down with fewer pixels, and the ground shows it: sharp in puddles, as long streaks elsewhere. Things on the layer `DRY` are left out of it. The beams under the lamps are in `src/look.js`.
 
