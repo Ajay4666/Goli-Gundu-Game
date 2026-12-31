@@ -105,7 +105,7 @@ export function lose() { if (!C) return; for (const [f, g] of [[520, .11], [900,
 
 // ---------- the air of each place ----------
 /** How strong each part of the air is: low wind, wind, leaves, sea far out, children far away. */
-const AIR = { village: { low: .03, mid: .018, leaf: .007, sea: 0, kids: 0 }, beach: { low: .036, mid: .018, leaf: .003, sea: .022, kids: 0 }, amazon: { low: .016, mid: .009, leaf: .009, sea: .013, kids: 0 }, tea: { low: .024, mid: .013, leaf: .005, sea: 0, kids: .006 }, school: { low: .024, mid: .014, leaf: .006, sea: 0, kids: .007 } };
+const AIR = { bazaar: { low: .034, mid: .016, leaf: .001, sea: 0, kids: .009 }, village: { low: .03, mid: .018, leaf: .007, sea: 0, kids: 0 }, beach: { low: .036, mid: .018, leaf: .003, sea: .022, kids: 0 }, amazon: { low: .016, mid: .009, leaf: .009, sea: .013, kids: 0 }, tea: { low: .024, mid: .013, leaf: .005, sea: 0, kids: .006 }, school: { low: .024, mid: .014, leaf: .006, sea: 0, kids: .007 } };
 const bird = (f, to, g, d, t, att = .04) => { tone(f, g, d, { to, t, att, via: air }); tone(f, g * 1.6, d, { to, t, att, via: room }); };
 const CALLS = {
   koel() { for (let i = 0; i < 3 + Math.random() * 2; i++) { const t = i * .95; bird(700 + i * 28, 740 + i * 28, .008, .16, t); bird(800 + i * 32, 1130 + i * 40, .012, .4, t + .2, .08); } },
@@ -127,7 +127,7 @@ const CALLS = {
   bell() { for (let i = 0; i < 4; i++) for (const [f, g] of [[820, .006], [1230, .003]]) tone(f, g, .8, { t: i * .5, att: .004, via: room }); },
   cheer() { for (const q of [640, 980]) puff(q, .05, 1.6, { type: 'bandpass', q: 2.5, to: q * 1.15, att: .5, via: room }); },
 };
-const WHO = { village: ['koel', 'sparrow', 'dove', 'sparrow', 'koel', 'temple'], beach: ['gull', 'gull', 'gull', 'boat'], amazon: ['macaw', 'frog', 'koel', 'howler', 'toucan', 'drops', 'sparrow', 'macaw', 'frog'], tea: ['glasses', 'pour', 'glasses', 'crow', 'cycle', 'horn', 'sparrow'], school: ['sparrow', 'cheer', 'dove', 'sparrow', 'cheer', 'bell'] };
+const WHO = { bazaar: ['horn', 'cycle', 'glasses', 'horn', 'temple', 'cycle', 'pour', 'horn'], village: ['koel', 'sparrow', 'dove', 'sparrow', 'koel', 'temple'], beach: ['gull', 'gull', 'gull', 'boat'], amazon: ['macaw', 'frog', 'koel', 'howler', 'toucan', 'drops', 'sparrow', 'macaw', 'frog'], tea: ['glasses', 'pour', 'glasses', 'crow', 'cycle', 'horn', 'sparrow'], school: ['sparrow', 'cheer', 'dove', 'sparrow', 'cheer', 'bell'] };
 /** One wave: it comes in low, breaks softly on one side, and runs back over the sand. */
 function breaker() { const x = rnd(-.6, .6), size = rnd(.6, 1), to = side(x, air), run = (b, f0, f1, g, up, down, t) => { const s = C.createBufferSource(), l = C.createBiquadFilter(), v = C.createGain(), a = now() + t; s.buffer = b; s.loop = true; l.type = 'lowpass'; l.Q.value = .3; l.frequency.setValueAtTime(f0, a); l.frequency.exponentialRampToValueAtTime(f1, a + up); l.frequency.exponentialRampToValueAtTime(f0, a + up + down); v.gain.setValueAtTime(0, a); v.gain.linearRampToValueAtTime(g * .35, a + up * .6); v.gain.linearRampToValueAtTime(g, a + up); v.gain.setTargetAtTime(0, a + up + .15, down / 4); s.connect(l).connect(v).connect(to); s.start(a, Math.random() * 4); s.stop(a + up + down + .6); };
   run(brown, 220, 900, .075 * size, 2.4, 3.6, 0); run(pink, 400, 1900, .03 * size, 1.6, 4.4, 1); }
@@ -147,7 +147,7 @@ export function ambience(dt, fight = false) {
     set('low', A.low * (.4 + blow * .9), .7 + blow * .6); set('mid', A.mid * (.2 + blow * 1.1), .75 + blow * .6); set('leaf', A.leaf * blow * blow * 1.6, .85 + blow * .3); set('sea', A.sea); set('kids', A.kids * rnd(.5, 1.2) * (1 - pour), rnd(.85, 1.2)); set('rain', pour * .05, .8 + pour * .5); set('patter', pour * .12);
   }
   if (where === 'beach' && (wave -= dt) <= 0) { wave = rnd(5.5, 8.5); if (!fight) breaker(); }
-  if ((next -= dt) > 0) return; next = rnd(9, 20); if (fight) return; if (pour > .1) return; if (wetness > .3) return CALLS.frog(); const L = WHO[where] || WHO.village; CALLS[L[Math.random() * L.length | 0]]();
+  if ((next -= dt) > 0) return; next = rnd(9, 20); if (fight) return; if (where !== 'bazaar') { if (pour > .1) return; if (wetness > .3) return CALLS.frog(); } const L = WHO[where] || WHO.village; CALLS[L[Math.random() * L.length | 0]]();
 }
 export function splat() { if (!C) return; puff(900, .3, .16, { to: 220, q: .8 }); tone(240, .16, .12, { to: 90 }); puff(3200, .08, .06, { type: 'bandpass', t: .01 }); }
 export function boing() { if (!C) return; tone(150, .2, .42, { to: 460, type: 'triangle' }); tone(300, .08, .4, { to: 930, t: .02 }); }

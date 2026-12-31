@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { R, height } from './physics.js';
 import { LOOKS, SUN, ENV } from './marble.js';
+import { AIR } from './wind.js';
 const PIECES = 24, STAY = 14, V = () => new THREE.Vector3();
 /** Cut the ball: every small triangle of its skin goes to the nearest seed; the rim of each patch is joined to a point deep in the glass. */
 function cut() {
@@ -19,7 +20,7 @@ function cut() {
   });
 }
 const glass = () => new THREE.ShaderMaterial({
-  side: THREE.DoubleSide, uniforms: { cA: { value: new THREE.Color() }, cB: { value: new THREE.Color() }, tint: { value: new THREE.Color() }, sun: { value: SUN }, kind: { value: 0 } },
+  side: THREE.DoubleSide, uniforms: { cA: { value: new THREE.Color() }, cB: { value: new THREE.Color() }, tint: { value: new THREE.Color() }, sun: { value: SUN }, uNight: AIR.uNight, kind: { value: 0 } },
   vertexShader: 'attribute vec3 own; attribute float edge,skin; varying vec3 n,w,o; varying float e,s; void main(){ n=normalize(mat3(modelMatrix)*normal); o=own; e=edge; s=skin; vec4 q=modelMatrix*vec4(position,1.); w=q.xyz; gl_Position=projectionMatrix*viewMatrix*q; }',
   fragmentShader: `varying vec3 n,w,o; varying float e,s; uniform vec3 cA,cB,tint,sun; uniform float kind; ${ENV}
     void main(){ vec3 V=normalize(w-cameraPosition), N=normalize(n+(1.-s)*.16*sin(o.yzx*26.+o.zxy*17.)); if(dot(N,V)>0.) N=-N; float light=.42+.75*max(dot(N,sun),0.), t=sin(o.y*5.+sin(o.x*4.)+o.z*3.), k=smoothstep(-.15,.15,t); vec3 r=reflect(V,N), col;

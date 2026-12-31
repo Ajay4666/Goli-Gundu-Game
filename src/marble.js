@@ -2,13 +2,15 @@
 import * as THREE from 'three';
 import { R } from './physics.js';
 import { joke } from './jokes.js';
+import { AIR } from './wind.js';
 export const SUN = new THREE.Vector3(-.78, .62, -.3).normalize();
 /** The way of the sun: 0 where a match begins, low on the left; .5 high in front; 1 low on the right. Every picture uses this same SUN. */
 export const sunWay = u => { const k = Math.sin(Math.PI * u); return SUN.set(-.78 + 1.64 * u, .62 + .38 * k, -.3 - .3 * k).normalize(); };
 export const SUN0 = Math.atan2(-.3, -.78);
 const geo = new THREE.SphereGeometry(R, 40, 28), C = c => new THREE.Color(c);
 /** What the glass mirrors: a warm sky, the sand and the sun. */
-export const ENV = `vec3 env(vec3 d){ vec3 sky=mix(vec3(1.,.80,.55),vec3(.36,.60,.86),smoothstep(0.,.65,d.y)); vec3 sand=vec3(.66,.40,.20)*(.55+.45*smoothstep(-1.,0.,d.y)); vec3 c=mix(sand,sky,smoothstep(-.05,.05,d.y)); return c+vec3(1.,.85,.6)*pow(max(dot(d,sun),0.),24.)*1.2; }`;
+export const ENV = `uniform float uNight; vec3 env(vec3 d){ vec3 sky=mix(vec3(1.,.80,.55),vec3(.36,.60,.86),smoothstep(0.,.65,d.y)); vec3 sand=vec3(.66,.40,.20)*(.55+.45*smoothstep(-1.,0.,d.y)); vec3 c=mix(sand,sky,smoothstep(-.05,.05,d.y)); c+=vec3(1.,.85,.6)*pow(max(dot(d,sun),0.),24.)*1.2; if(uNight>.0){ vec3 a=vec3(abs(d.x),d.y,d.z); /* at night: a dark sky, the lamps, and the coloured lights of the street */ float s=atan(d.x,-d.z)*9.; vec3 k=mix(vec3(.26,.17,.11)*(.5+.5*smoothstep(-1.,0.,d.y)),mix(vec3(.16,.13,.24),vec3(.03,.045,.12),smoothstep(0.,.6,d.y)),smoothstep(-.05,.05,d.y));
+    k+=vec3(1.,.72,.38)*(pow(max(dot(a,vec3(.72,.55,-.42)),0.),90.)+pow(max(dot(a,vec3(.72,.55,.42)),0.),90.))*5.+(.5+.5*cos(floor(s)*2.4+vec3(0.,2.1,4.2)))*smoothstep(.10,.03,abs(d.y-.13))*smoothstep(.5,.2,abs(fract(s)-.5))*.55; c=mix(c,k,uNight); } return c; }`;
 // kind 0: cat's eye vanes, 1: milky with bands, 2: soda-bottle glass with bubbles, 3: china with spots, 4: stars in dark glass, 5: beach ball, 6: a rainbow ribbon,
 // 7: an eye, 9: a face, 11: glowing cracks, 13: watermelon, 15: metal, 17: football, 19: a painted joke (jokes.js). Odd ones are solid. The order must stay: marbles.webp and saved choices follow it.
 export const LOOKS = [
@@ -41,7 +43,7 @@ export const NAMES = ['Fire Cat', 'Blue Cat', 'Soda Glass', 'Parrot', 'Candy Can
 export function marble([kind, a, b, tint, name]) {
   const solid = kind % 2 === 1;
   const m = new THREE.ShaderMaterial({
-    uniforms: { cA: { value: C(a) }, cB: { value: C(b) }, tint: { value: C(tint) }, sun: { value: SUN }, inv: { value: new THREE.Matrix3() }, kind: { value: kind }, hurt: { value: 0 }, seed: { value: Math.random() * 9 }, map: { value: name ? joke(name, a) : null } },
+    uniforms: { cA: { value: C(a) }, cB: { value: C(b) }, tint: { value: C(tint) }, sun: { value: SUN }, inv: { value: new THREE.Matrix3() }, kind: { value: kind }, hurt: { value: 0 }, uNight: AIR.uNight, seed: { value: Math.random() * 9 }, map: { value: name ? joke(name, a) : null } },
     vertexShader: 'varying vec3 n,w; void main(){ n=normalize(mat3(modelMatrix)*normal); vec4 q=modelMatrix*vec4(position,1.); w=q.xyz; gl_Position=projectionMatrix*viewMatrix*q; }',
     fragmentShader: `varying vec3 n,w; uniform vec3 cA,cB,tint,sun; uniform mat3 inv; uniform float kind,seed,hurt; uniform sampler2D map;
       vec3 h33(vec3 p){ return fract(sin(vec3(dot(p,vec3(12.9,78.2,37.7)),dot(p,vec3(39.3,11.1,83.2)),dot(p,vec3(73.1,52.2,9.1))))*43758.5); }
@@ -71,7 +73,7 @@ export function marble([kind, a, b, tint, name]) {
         vec3 back=env(normalize(refract(rd,-normalize(ex),1.5)+rd*.001))*(kind>3.5&&kind<4.5?tint*.35:tint*.92); vec3 col=mix(back,acc.rgb,0.)*(1.-acc.a)+acc.rgb;
         float F=.04+.96*pow(1.-max(dot(-V,N),0.),5.); vec3 r=reflect(V,N); col=mix(col,env(r),F*.8); float sp=max(dot(r,sun),0.); col+=vec3(1.,.95,.85)*(pow(sp,900.)*9.+pow(sp,60.)*.22);
         if(hurt>0.){ float k=cracks((inv*N)*1.7+seed)*smoothstep(1.05-hurt,1.25-hurt,h33(floor((inv*N)*1.3+5.)).x+.25); col=mix(col,vec3(.97,.98,1.)*(.55+.5*max(dot(N,sun),0.)),k*.85); }
-        col*=mix(.55,1.,smoothstep(-1.,-.2,N.y)); gl_FragColor=vec4(col,1.);
+        col*=mix(.55,1.,smoothstep(-1.,-.2,N.y))*mix(vec3(1.),vec3(.80,.72,.66),uNight); gl_FragColor=vec4(col,1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,

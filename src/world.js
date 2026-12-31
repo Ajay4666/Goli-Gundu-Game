@@ -8,6 +8,8 @@ import { beach } from './beach.js';
 import { school } from './school.js';
 import { tea } from './tea.js';
 import { amazon } from './amazon.js';
+import { bazaar } from './bazaar.js';
+import { dry } from './night.js';
 import { bend, LANE } from './wind.js';
 import { grain, glowLeaf } from './look.js';
 const r = rng(4417), rnd = (a, b) => a + r() * (b - a);
@@ -33,9 +35,9 @@ function soup() {
 
 function sky() {
   const m = new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { sun: { value: SUN }, rim: { value: new THREE.Color(1, .77, .5) }, dusk: { value: 0 }, cloud: { value: .12 }, gloom: { value: 0 }, flash: { value: 0 }, bow: { value: 0 }, drift: { value: 0 } },
+    side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { sun: { value: SUN }, rim: { value: new THREE.Color(1, .77, .5) }, dusk: { value: 0 }, cloud: { value: .12 }, gloom: { value: 0 }, flash: { value: 0 }, bow: { value: 0 }, drift: { value: 0 }, night: { value: 0 } },
     vertexShader: 'varying vec3 d; void main(){ d=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-    fragmentShader: `varying vec3 d; uniform vec3 sun, rim; uniform float dusk, cloud, gloom, flash, bow, drift;
+    fragmentShader: `varying vec3 d; uniform vec3 sun, rim; uniform float dusk, cloud, gloom, flash, bow, drift, night;
       float h(vec2 p){return fract(sin(dot(p,vec2(12.99,78.23)))*43758.5);} float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
       float fb(vec2 p){float s=0.,a=.5;for(int i=0;i<5;i++){s+=a*n(p);p=p*2.05+3.1;a*=.5;}return s;}
       void main(){ vec3 v=normalize(d); float y=max(v.y,0.);
@@ -45,6 +47,9 @@ function sky() {
         if(bow>0.){ float b=dot(v,normalize(vec3(.42,-.50,-.86))), w=(b-.545)/.036; if(w>0.&&w<1.) c+=bow*.30*smoothstep(0.,.10,y)*(1.-.55*smoothstep(.1,.55,y))*smoothstep(0.,.2,w)*smoothstep(1.,.8,w)*clamp(vec3(1.6-abs(w-.16)*4.6,1.35-abs(w-.46)*4.2,1.5-abs(w-.84)*4.4),0.,1.); }
         float s=max(dot(v,sun),0.); c+=vec3(1.,.76,.44)*(pow(s,9.)*.30+pow(s,60.)*.25+pow(s,900.)*5.)*(1.-gloom); c+=vec3(.55,.60,.75)*flash*(.35+k);
         vec3 e=mix(vec3(.95,.30,.10),vec3(.24,.10,.26),smoothstep(0.,.26,y)); e=mix(e,vec3(.035,.045,.13),smoothstep(.2,.7,y)); e+=mix(vec3(.5,.14,.12),vec3(.12,.06,.12),y*2.)*k*.6+vec3(1.,.5,.2)*pow(s,14.)*.35; c=mix(c,e,dusk);
+        if(night>0.){ /* a deep blue sky with stars, a moon, and the shine of the town over the houses */ vec3 b=mix(vec3(.115,.085,.135),vec3(.022,.036,.105),smoothstep(0.,.34,y)); b=mix(b,vec3(.008,.014,.05),smoothstep(.3,.95,y)); b=mix(b,vec3(.085,.085,.125)*(.75+.5*fb(q*.8+2.)),k*(1.-gloom)*.8); b=mix(b,vec3(.075,.07,.095)*(.7+.6*fb(q*1.1+5.)),gloom);
+          vec2 g=vec2(atan(v.x,-v.z)*38.,asin(clamp(v.y,-1.,1.))*52.), i=floor(g), f=fract(g)-.5; float r=h(i), t=smoothstep(.085,.0,length(f-(vec2(h(i+7.),h(i+3.))-.5)*.7))*step(.86,r); b+=vec3(.85,.92,1.)*t*(.25+1.1*h(i+1.))*smoothstep(.05,.3,y)*(1.-gloom)*(1.-k);
+          vec3 mo=normalize(vec3(-.34,.40,-.85)); float a=dot(v,mo), disc=smoothstep(.99925,.99945,a); b+=(vec3(.42,.5,.72)*(pow(max(a,0.),220.)*.28+pow(max(a,0.),1800.)*.5)+vec3(2.1,2.05,1.85)*disc*(.72+.28*n(v.xy*90.)))*(1.-gloom*.85)*(1.-k*.7); c=mix(c,b+vec3(.4,.45,.65)*flash*(.3+k),night); }
         gl_FragColor=vec4(c,1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -99,6 +104,8 @@ function neem(x, z) {
   g.position.set(x, height(x, z), z); return g;
 }
 
+/** A window: dark by day, with a lamp behind it at night. */
+const LIT = k => ({ emissive: '#ffa54a', emissiveIntensity: 0, userData: { lit: k } });
 let thatch, limeW;
 function house(x, z, ry, wall, door, w = 15, d = 10) {
   thatch ||= canvas(256, 256, (c, W, H) => { c.fillStyle = '#9b7443'; c.fillRect(0, 0, W, H); for (let i = 0; i < 5200; i++) { c.strokeStyle = `hsl(${30 + r() * 12},${30 + r() * 22}%,${22 + r() * 40}%)`; const a = r() * W, b = r() * H; c.beginPath(); c.moveTo(a, b); c.lineTo(a + r() * 6 - 3, b + 10 + r() * 18); c.stroke(); } for (let y = 0; y < H; y += 64) { const g = c.createLinearGradient(0, y, 0, y + 20); g.addColorStop(0, 'rgba(40,22,8,.6)'); g.addColorStop(1, 'transparent'); c.fillStyle = g; c.fillRect(0, y, W, 20); } });
@@ -109,7 +116,7 @@ function house(x, z, ry, wall, door, w = 15, d = 10) {
   const roof = new THREE.ConeGeometry(1, 1, 4, 1); roof.rotateY(Math.PI / 4); roof.scale((w + 7) / Math.SQRT2, 7.5, (d + 12) / Math.SQRT2); const t = thatch.clone(); t.repeat.set(8, 2.5); t.needsUpdate = true; const flat = roof.toNonIndexed(); flat.computeVertexNormals();
   g.add(mesh(flat, std('#ffffff', { map: t, roughness: 1 }), 0, H + 2.6, 1.2));
   g.add(mesh(box(2.9, 5, .3), std('#3a2015'), 0, 3.4, d / 2 + .06), mesh(box(1.1, 4.5, .3), std(door), -.62, 3.25, d / 2 + .16), mesh(box(1.1, 4.5, .3), std(door), .62, 3.25, d / 2 + .16));
-  for (const s of [-1, 1]) { g.add(mesh(box(2.3, 2.1, .3), std('#3a2015'), s * w * .32, 4.2, d / 2 + .06)); for (let i = -2; i <= 2; i++) g.add(mesh(box(.1, 1.9, .2), std(door), s * w * .32 + i * .42, 4.2, d / 2 + .2)); }
+  for (const s of [-1, 1]) { g.add(mesh(box(2.3, 2.1, .3), std('#3a2015', LIT(1.5)), s * w * .32, 4.2, d / 2 + .06)); for (let i = -2; i <= 2; i++) g.add(mesh(box(.1, 1.9, .2), std(door), s * w * .32 + i * .42, 4.2, d / 2 + .2)); }
   g.position.set(x, height(x, z) - .2, z); g.rotation.y = ry; return g;
 }
 function pot(x, z, s, c = '#a94a24') { const p = [[0, 0], [.55, .03], [.95, .4], [1.05, .85], [.8, 1.3], [.45, 1.5], [.42, 1.66], [.62, 1.8], [.56, 1.84], [.34, 1.66]].map(v => new THREE.Vector2(v[0] * s, v[1] * s)); return mesh(new THREE.LatheGeometry(p, 28), std(c, { side: THREE.DoubleSide, roughness: .7 }), x, height(x, z) - .05, z); }
@@ -118,21 +125,21 @@ function tower(x, z, s) { // gopuram: shrinking storeys with bright little figur
   const g = new THREE.Group(), cols = ['#e2b04a', '#3f8f9b', '#d9705a', '#7fa65a', '#c65b86']; g.add(mesh(box(26, 13, 16), std('#cfb48e'), 0, 6)); g.add(mesh(box(6, 9.5, 16.4), std('#33211a'), 0, 4.6));
   let y = 12.5; for (let i = 0; i < 6; i++) {
     const w = 24 - i * 2.9, d = 14.5 - i * 1.5, h = 5.4 - i * .35; g.add(mesh(box(w, h, d), std(i % 2 ? '#e6c79a' : '#dcae7c'), 0, y + h / 2), mesh(box(w + 1.6, .8, d + 1.4), std(cols[i % 5]), 0, y + h));
-    const n = Math.round(w / 2); for (let j = 0; j < n; j++) if (Math.abs(j - (n - 1) / 2) > .8) g.add(mesh(box(.95, h * .62, .9), std(cols[(i + j) % 5]), (j - (n - 1) / 2) * (w / n), y + h * .42, d / 2 + .3)); g.add(mesh(box(1.7, h * .7, .5), std('#3a231b'), 0, y + h * .42, d / 2 + .1)); y += h;
+    const n = Math.round(w / 2); for (let j = 0; j < n; j++) if (Math.abs(j - (n - 1) / 2) > .8) g.add(mesh(box(.95, h * .62, .9), std(cols[(i + j) % 5]), (j - (n - 1) / 2) * (w / n), y + h * .42, d / 2 + .3)); g.add(mesh(box(1.7, h * .7, .5), std('#3a231b', LIT(1.9)), 0, y + h * .42, d / 2 + .1)); y += h;
   }
   const b = mesh(new THREE.CylinderGeometry(2.7, 2.7, 9.5, 18), std('#d9a441'), 0, y + 1.6); b.rotation.z = Math.PI / 2; g.add(b); for (let i = -2; i <= 2; i++) g.add(mesh(new THREE.ConeGeometry(.45, 2.6, 8), std('#ffd560', { roughness: .35, metalness: .5 }), i * 1.9, y + 5.2));
   g.scale.setScalar(s); g.position.set(x, 0, z); g.traverse(o => { o.castShadow = false; }); return g;
 }
 
 /** What stands between your eyes and the marble is not drawn: x, y, z of the marble as the camera sees it, and how wide the gap is. */
-const CUT = { value: new THREE.Vector4() }, open = s => { s.uniforms.uCut = CUT; s.fragmentShader = 'uniform vec4 uCut;\n' + s.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+export const CUT = { value: new THREE.Vector4() }, open = s => { s.uniforms.uCut = CUT; s.fragmentShader = 'uniform vec4 uCut;\n' + s.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
   if(uCut.w>0.){ vec3 q=-vViewPosition; float k=dot(q,uCut.xyz)/dot(uCut.xyz,uCut.xyz); if(k<1.-.3/length(uCut.xyz)){ float e=length(q-uCut.xyz*max(k,0.)), n=fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584)))); if(e<uCut.w*(.82+.18*n)) discard; } }`); };
 /** The part of the ground where marbles roll: only stones that can be hit lie there. */
 export const onCourt = (x, z) => Math.abs(x) < 18.5 && z > -25.5 && z < 23.5;
 function litter(scene, grass = true) { // pebbles, dry leaves and grass, kept off the court
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), s = new THREE.Vector3(), c = new THREE.Color();
   const put = (geo, mat, n, r0, r1, f) => { const N = cuts(n * (geo.index || geo.attributes.position).count / 3), slices = Array.from({ length: N }, () => []); for (let i = 0; i < n; i++) { const a = rnd(0, 6.283), d = r0 + (r1 - r0) * r() ** 1.6, x = Math.cos(a) * d, z = Math.sin(a) * d; f(x, z); if (s.x > .01) slices[slice(x, z, N)].push([m.compose(p, q, s).clone(), c.clone()]); }
-    for (const l of slices) if (l.length) { const I = new THREE.InstancedMesh(geo, mat, l.length); l.forEach(([m, c], i) => { I.setMatrixAt(i, m); I.setColorAt(i, c); }); I.castShadow = r0 < 20; I.receiveShadow = true; I.computeBoundingSphere(); I.boundingSphere.radius += 1; scene.add(I); } }; // the far grass throws no shadow
+    for (const l of slices) if (l.length) { const I = new THREE.InstancedMesh(geo, mat, l.length); l.forEach(([m, c], i) => { I.setMatrixAt(i, m); I.setColorAt(i, c); }); I.castShadow = r0 < 20; I.receiveShadow = true; I.computeBoundingSphere(); I.boundingSphere.radius += 1; scene.add(dry(I)); } }; // the far grass throws no shadow
   const pebble = new THREE.IcosahedronGeometry(1, 1); pebble.deleteAttribute('uv');
   put(mergeVertices(pebble), std('#fff'), 460, 9.5, 46, (x, z) => { const k = onCourt(x, z) ? .0001 : rnd(.05, .2) * (r() < .06 ? 3 : 1); p.set(x, height(x, z) + k * .2, z); s.set(k, k * .65, k * rnd(.7, 1.2)); q.setFromEuler(e.set(0, rnd(0, 6), 0)); c.setHSL(rnd(.04, .09), rnd(.1, .35), rnd(.25, .55)); });
   const L = soup(), w = new THREE.Color('#fff'); L.tri([-.32, 0, 0], [0, .06, .11], [.32, .02, 0], [0, 1, 0], w); L.tri([-.32, 0, 0], [.32, .02, 0], [0, .06, -.11], [0, 1, 0], w);
@@ -160,7 +167,7 @@ const depths = new Map(); function shade(o) {
 /** Houses, pots and walls stand still: join them into a few big pieces, so that each frame has far less to send. */
 function weld(scene) {
   const sets = new Map(); scene.updateMatrixWorld(true);
-  const walk = o => { if (o.isMesh && !o.isInstancedMesh && o.material.isMeshLambertMaterial && !o.material.transparent && !o.children.length) { const m = o.material, k = [m.userData.sway, m.map?.uuid, m.side, m.alphaTest, m.flatShading, m.emissive.getHex(), o.castShadow, o.receiveShadow, !!o.customDepthMaterial].join(); sets.has(k) ? sets.get(k).push(o) : sets.set(k, [o]); } o.children.forEach(walk); };
+  const walk = o => { if (o.isMesh && !o.isInstancedMesh && o.material.isMeshLambertMaterial && !o.material.transparent && !o.children.length) { const m = o.material, k = [m.userData.sway, m.map?.uuid, m.side, m.alphaTest, m.flatShading, m.emissive.getHex(), m.userData.lit, o.castShadow, o.receiveShadow, !!o.customDepthMaterial].join(); sets.has(k) ? sets.get(k).push(o) : sets.set(k, [o]); } o.children.forEach(walk); };
   scene.children.forEach(walk);
   for (const list of sets.values()) {
     if (list.length < 2) continue;
@@ -191,12 +198,15 @@ export function buildWorld(scene) {
       for (let i = 0; i < 30; i++) { const a = i / 30 * 6.283 + rnd(-.08, .08), d = rnd(85, 135), x = Math.cos(a) * d, z = Math.sin(a) * d; if (i % 3 === 0) { const p = palm(x, z, rnd(17, 26), 2); root.add(p); } const s = rnd(6, 10), b = foliage([[0, s * .4, 0, s], [s, s * .25, 1, s * .7], [-s, s * .3, -1, s * .8]], 60, 1.7); b.castShadow = false; b.position.set(x, 0, z); root.add(b); }
       hill(root, 330, 46, '#a9a8a6', 2); hill(root, 300, 26, '#a39a72', 7); litter(root);
     },
-    beach: p => beach(H, p), school: p => school(H, p), tea: p => tea(H, p), amazon: p => amazon(H, p),
+    bazaar: p => bazaar(H, p), beach: p => beach(H, p), school: p => school(H, p), tea: p => tea(H, p), amazon: p => amazon(H, p),
   };
-  const C = c => new THREE.Color(c), mix = (o, a, b, v) => o.copy(a).lerp(b, v), USUAL = { near: 70, far: 330, rim: new THREE.Color(1, .77, .5), sun: C('#ffe0b0'), sun2: C('#ff9a58'), up: C('#a9cdf2'), up2: C('#6a6fb8'), low: C('#d08d58'), low2: C('#7a4038'), fog: C('#f0bd8a'), fog2: C('#7a3f3c'), hill: C('#3a2438') }, HERE = { amazon: { ...USUAL, near: 46, far: 250, rim: new THREE.Color(.62, .80, .66), sun: C('#fff0c8'), up: C('#b9dcc4'), low: C('#7d8450'), fog: C('#a5c39c'), fog2: C('#3f3a44') } }; let D = USUAL; // the forest has its own green light
+  const C = c => new THREE.Color(c), mix = (o, a, b, v) => o.copy(a).lerp(b, v), USUAL = { near: 70, far: 330, rim: new THREE.Color(1, .77, .5), sun: C('#ffe0b0'), sun2: C('#ff9a58'), up: C('#a9cdf2'), up2: C('#6a6fb8'), low: C('#d08d58'), low2: C('#7a4038'), fog: C('#f0bd8a'), fog2: C('#7a3f3c'), hill: C('#3a2438') }, HERE = { bazaar: { ...USUAL, near: 60, far: 270 }, amazon: { ...USUAL, near: 46, far: 250, rim: new THREE.Color(.62, .80, .66), sun: C('#fff0c8'), up: C('#b9dcc4'), low: C('#7d8450'), fog: C('#a5c39c'), fog2: C('#3f3a44') } }; let D = USUAL; // the forest has its own green light
   /** 0: the usual afternoon, 1: the dusk of a fight. */
-  let dusk = 0, over = { gloom: 0, rain: 0 }, flash = 0; const GREY = C('#aeb6bd'), WHITE = C('#e8eef4'), MUD = C('#8d8072'), HAZE = C('#a4abb0');
-  const mood = (v = dusk) => { dusk = v; const g = over.gloom; dome.material.uniforms.dusk.value = v; mix(sun.color, D.sun, D.sun2, v); sun.color.lerp(WHITE, g * .8); sun.intensity = (3.85 - v * 2.05) * (1 - g * .86) + flash * 1.6; mix(hemi.color, D.up, D.up2, v); mix(hemi.groundColor, D.low, D.low2, v); hemi.color.lerp(GREY, g * .8); hemi.groundColor.lerp(MUD, g * .7); hemi.intensity = (2.1 - v * .7) * (1 - g * .16) + flash; mix(scene.fog.color, D.fog, D.fog2, v); scene.fog.color.lerp(v > .5 ? D.hill : HAZE, g * .9); dome.material.uniforms.rim.value.copy(D.rim); scene.fog.near = (D.near - v * D.near * .64) * (1 - over.rain * .72); scene.fog.far = (D.far - v * D.far * .45) * (1 - over.rain * .42); for (const [m, c] of far) { mix(m.color, c, D.hill, v * .85); m.color.lerp(scene.fog.color, over.rain * .7); } };
+  let dusk = 0, night = 0, over = { gloom: 0, rain: 0 }, flash = 0; const GREY = C('#aeb6bd'), WHITE = C('#e8eef4'), MUD = C('#8d8072'), HAZE = C('#a4abb0'), MOON = C('#a9bdf0'), NIGHT = C('#5868a4'), EARTH = C('#544a4c'), MIST = C('#1b1a2c'), FAR = C('#12142a');
+  const mood = (v = dusk) => { dusk = v; const g = over.gloom; dome.material.uniforms.dusk.value = v; mix(sun.color, D.sun, D.sun2, v); sun.color.lerp(WHITE, g * .8); sun.intensity = (3.85 - v * 2.05) * (1 - g * .86) + flash * 1.6; mix(hemi.color, D.up, D.up2, v); mix(hemi.groundColor, D.low, D.low2, v); hemi.color.lerp(GREY, g * .8); hemi.groundColor.lerp(MUD, g * .7); hemi.intensity = (2.1 - v * .7) * (1 - g * .16) + flash; mix(scene.fog.color, D.fog, D.fog2, v); scene.fog.color.lerp(v > .5 ? D.hill : HAZE, g * .9); dome.material.uniforms.rim.value.copy(D.rim); scene.fog.near = (D.near - v * D.near * .64) * (1 - over.rain * .72); scene.fog.far = (D.far - v * D.far * .45) * (1 - over.rain * .42); for (const [m, c] of far) { mix(m.color, c, D.hill, v * .85); m.color.lerp(scene.fog.color, over.rain * .7); }
+    if (night > 0) { const n = night; dome.material.uniforms.night.value = n; sun.color.lerp(MOON, n); sun.intensity = lerp(sun.intensity, .95 * (1 - g * .35) + flash * 1.2, n); hemi.color.lerp(NIGHT, n); hemi.groundColor.lerp(EARTH, n); hemi.intensity = lerp(hemi.intensity, 1.25 - v * .2 + flash * .6, n); scene.fog.color.lerp(MIST, n); for (const [m] of far) m.color.lerp(FAR, n); } else dome.material.uniforms.night.value = 0; };
+  /** 0: day, 1: night. */
+  const glow = () => { const v = Math.max(dusk, night); if (now) { for (const m of now.lit) m.emissiveIntensity = m.userData.lit * night; for (const f of now.ticks) f.dusk?.(v); } };
   let last = ''; /** Clouds, rain, lightning and the rainbow. */
   const weather = (s, f, drift) => { const u = dome.material.uniforms; u.drift.value = drift; u.cloud.value = s.cloud; u.gloom.value = s.gloom; u.flash.value = f; u.bow.value = s.bow * (1 - s.rain) * (1 - dusk); over = s; flash = f; const k = [s.gloom.toFixed(3), s.rain.toFixed(3), f.toFixed(2)].join(); if (k !== last) { last = k; mood(); } };
   /** Keep the sharp shadows where the game is: moves with the marble, in steps. */
@@ -204,12 +214,12 @@ export function buildWorld(scene) {
   const made = {}; let now = null;
   /** Shows one of the places and hides the others. A place is built when it is first needed. */
   function show(name) {
-    if (!PLACES[name]) name = 'village'; if (now?.name === name) return; D = HERE[name] || USUAL; mood(); if (now) now.g.visible = false; if (made[name]) { now = made[name]; now.g.visible = true; return; }
+    if (!PLACES[name]) name = 'village'; if (now?.name === name) return; D = HERE[name] || USUAL; mood(); if (now) now.g.visible = false; if (made[name]) { now = made[name]; now.g.visible = true; glow(); return; }
     const g = new THREE.Group(), root = new THREE.Group(), alive = new THREE.Group(), p = { root, alive, sway: [], ticks: [] }; p.plant = (...a) => { const o = palm(...a), top = o.userData.top; top.removeFromParent(); top.position.add(o.position); root.add(o); alive.add(top); p.sway.push(top); }; // the trunk stands still, only the crown moves
     g.add(root, alive); scene.add(g); PLACES[name](p); weld(root); root.updateMatrixWorld(true); root.updateMatrixWorld = () => {}; // houses, stones and grass never move
     const under = o => { for (; o; o = o.parent) if (o === root) return true; return false; }; g.traverse(o => { const m = o.material; if (!m?.isMeshLambertMaterial) return; const k = m.userData.sway; if (!k) { const still = under(o); m.onBeforeCompile = s => { open(s); grain(s, still); }; m.customProgramCacheKey = () => 'grain' + still; return; } m.onBeforeCompile = s => { open(s); bend(s, k); if (k < 4) glowLeaf(s); }; m.customProgramCacheKey = () => 'sway' + k; }); /* the leaves move in the wind, but their shadows lie still: a trembling ground disturbs the aim */ const leafy = []; g.traverse(o => { if (o.isMesh && o.castShadow && (o.material.alphaTest > 0 || o.material.side === THREE.DoubleSide)) leafy.push(o); });
     g.traverse(o => { if (o.isMesh && o.castShadow && !Array.isArray(o.material)) shade(o); }); g.updateMatrixWorld(true); for (const t of p.sway) t.traverse(o => { if (!o.isMesh || !o.castShadow) return; const at = o.matrixWorld.clone(); o.onBeforeShadow = (r, o, c, sc) => o.modelViewMatrix.multiplyMatrices(sc.matrixWorldInverse, at); }); // palm crowns too: they sway, their shadows stay
-    now = made[name] = { name, g: sleepy(g), leafy, ...p };
+    const lit = new Set(); g.traverse(o => { if (o.material?.userData?.lit) lit.add(o.material); }); now = made[name] = { name, g: sleepy(g), leafy, lit: [...lit], ...p }; glow();
   }
-  return { weather, show, get place() { return now?.name; }, leaves(on) { for (const o of now.leafy) o.castShadow = on; }, sunAt(u) { sunWay(u); aim(); }, mood(v) { mood(v); for (const f of now.ticks) f.dusk?.(v); }, follow, cut(p, r) { CUT.value.set(p?.x || 0, p?.y || 0, p?.z || 0, p ? r : 0); }, tick(t, v = .15, d = null) { now.sway.forEach((p, i) => { const k = .015 + v * .05; p.rotation.order = 'ZXY'; p.rotation.z = Math.sin(t * .8 + i) * k - (d ? d.x : 0) * v * .16; p.rotation.x = Math.cos(t * .6 + i * 2) * k + (d ? d.y : 0) * v * .16; }); for (const f of now.ticks) f(t); } };
+  return { weather, show, get place() { return now?.name; }, leaves(on) { for (const o of now.leafy) o.castShadow = on; }, sunAt(u) { sunWay(u); aim(); }, mood(v) { mood(v); glow(); }, night(n) { night = n; mood(); glow(); }, follow, cut(p, r) { CUT.value.set(p?.x || 0, p?.y || 0, p?.z || 0, p ? r : 0); }, tick(t, v = .15, d = null) { now.sway.forEach((p, i) => { const k = .015 + v * .05; p.rotation.order = 'ZXY'; p.rotation.z = Math.sin(t * .8 + i) * k - (d ? d.x : 0) * v * .16; p.rotation.x = Math.cos(t * .6 + i * 2) * k + (d ? d.y : 0) * v * .16; }); for (const f of now.ticks) f(t); } };
 }

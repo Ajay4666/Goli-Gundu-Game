@@ -15,6 +15,7 @@ export const MAPS = {
   beach: { name: 'Beach', solid: [[22.5, -12, 1.2], [-23, -8, .7], [-22.5, 14, 1.2]], arena: [[0, -25, 'At the edge of the sea'], [-9, -22, 'By the fishing boats']], far: .9 }, // two parasols and a palm
   tea: { name: 'Tea stall', solid: [[-24, -22, 4.5], [-20.5, -13, 2.4], [21, -20.5, 1.5]], arena: [[4, -21, 'In front of the tea stall'], [-7, -21, 'By the tea benches']], far: .12 }, // the seat round the neem tree, the soda cart and the sleeping dog
   amazon: { name: 'Amazon', solid: [[26, -27, 6], [-21.6, -27.2, 1.5], [-23.6, -25.3, 1.5], [-25.6, -23.3, 1.5], [-27.6, -21.4, 1.5]], arena: [[2, -20, 'In front of the waterfall'], [-5, -20, 'By the forest camp']], far: .1 }, // the giant tree and the fallen one
+  bazaar: { name: 'Bazaar', solid: [[-22.5, -15.5, 1.7], [22.5, -16, 1.7], [-20.4, -9, .3], [20.4, -9, .3], [-20.4, 9.5, .3], [20.4, 9.5, .3]], arena: [[2, -20, 'At the end of the bazaar street'], [-7, -20, 'By the fruit cart']], far: .03 }, // two push-carts and the street lamps
   school: { name: 'School', solid: [[-23, -19, 3.4], [22.5, 4, .5], [23, -14, .5]], arena: [[-3, -22, 'In front of the school'], [10, -21, 'By the open-air stage']], far: .12 }, // the seat round the tree, a lamp post and the hoop
 };
 let map = MAPS.village;

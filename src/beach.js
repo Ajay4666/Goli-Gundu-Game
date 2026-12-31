@@ -1,15 +1,16 @@
 // The beach: a moving sea, painted fishing boats, stalls, a lighthouse, a hand-turned merry-go-round, kites and gulls.
 import { props } from './props.js';
 import { SUN } from './marble.js';
+import { AIR } from './wind.js';
 export const SEA = -.75;
 export function beach(H, { root, alive, sway, ticks, plant }) {
   const { THREE, std, mesh, box, canvas, house, rnd, r, height, hill, litter } = H, { cyl, sign, at, rod, parasol } = props(H), C = c => new THREE.Color(c);
 
   // ---------- the sea ----------
   const sm = new THREE.ShaderMaterial({
-    uniforms: { t: { value: 0 }, dusk: { value: 0 }, sun: { value: SUN } },
+    uniforms: { t: { value: 0 }, dusk: { value: 0 }, sun: { value: SUN }, uNight: AIR.uNight },
     vertexShader: 'uniform float t; varying vec3 w; void main(){ vec4 p=modelMatrix*vec4(position,1.); p.y+=.10*sin(t*.75)+(p.z<-46.?.09*sin(p.x*.22+t*1.3)*sin(p.z*.19-t*.9):0.); w=p.xyz; gl_Position=projectionMatrix*viewMatrix*p; }',
-    fragmentShader: `uniform float t,dusk; uniform vec3 sun; varying vec3 w;
+    fragmentShader: `uniform float t,dusk,uNight; uniform vec3 sun; varying vec3 w;
       float h(vec2 p){return fract(sin(dot(p,vec2(12.99,78.23)))*43758.5);} float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
       void main(){ vec2 p=w.xz; float d=-p.y-40., far=length(cameraPosition-w), calm=1.-smoothstep(60.,320.,far);
         vec2 e=vec2(n(p*.55+t*.55)-n(p*.55+3.7-t*.4), n(p*.5+9.+t*.5)-n(p*.5+14.-t*.45))*.34*calm+vec2(n(p*1.9-t)-.5,n(p*1.9+5.+t)-.5)*.12*calm; vec3 N=normalize(vec3(e.x,1.,e.y)), V=normalize(cameraPosition-w);
@@ -18,7 +19,7 @@ export function beach(H, { root, alive, sway, ticks, plant }) {
         float a=n(vec2(p.x*.06,t*.13))*7.+n(vec2(p.x*.3,3.))*1.6, roll=fract((d+a)/15.+t*.075), crest=smoothstep(.80,.97,roll)*(1.-smoothstep(.97,1.,roll))*smoothstep(44.,6.,d), lace=smoothstep(.38,.72,n(p*1.5+t*.25)*.6+n(p*4.1-t*.3)*.4+crest*.34);
         float edge=smoothstep(5.2,.2,d+a*.35-1.8+sin(t*.75)*.6); float foam=clamp(crest*.55+max(crest,edge)*lace,0.,1.); c=mix(c,mix(vec3(.96,.97,.94),vec3(.72,.50,.50),dusk),foam*.92);
         vec3 haze=mix(vec3(.871,.509,.254),vec3(.194,.05,.045),dusk); c=mix(c,haze,smoothstep(90.,520.,far)*.55);
-        gl_FragColor=vec4(c,mix(.80,1.,smoothstep(-1.,7.,d)));
+        gl_FragColor=vec4(c,mix(.80,1.,smoothstep(-1.,7.,d))); gl_FragColor.rgb*=mix(vec3(1.),vec3(.20,.27,.46),uNight);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`, transparent: true });

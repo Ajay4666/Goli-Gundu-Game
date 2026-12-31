@@ -26,7 +26,7 @@ export function makeShow(gl, calm) {
     /** Show this person and this marble (-1: none yet). `wait`: seconds before the body is built, while the mouse only passes over the pictures. */
     set(c, l, wait = .03) {
       if (c !== char) { char = c; canvas.classList.remove('on'); kid = null; due = made.has(c) ? .001 : wait; turn = 0; }
-      if (l !== look) { look = l; if (ball) { table.remove(ball); ball.material.dispose(); ball = null; } if (l >= 0) { ball = marble(LOOKS[l]); ball.material.uniforms.sun.value = SUN2; ball.material.uniforms.seed.value = 2.3; ball.castShadow = false; table.add(ball); ballIn = 0; } } under.visible = !!ball;
+      if (l !== look) { look = l; if (ball) { table.remove(ball); ball.material.dispose(); ball = null; } if (l >= 0) { ball = marble(LOOKS[l]); ball.material.uniforms.sun.value = SUN2; ball.material.uniforms.uNight = { value: 0 }; ball.material.uniforms.seed.value = 2.3; ball.castShadow = false; table.add(ball); ballIn = 0; } } under.visible = !!ball;
     },
     /** A dance, for the one who was chosen. */
     cheer() { if (calm) return; party = DANCE; style = style + 1 + Math.floor(Math.random() * 2); kid?.mood('laugh', DANCE); },

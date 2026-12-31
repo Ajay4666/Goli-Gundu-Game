@@ -6,7 +6,8 @@ import { height } from './physics.js';
 import { clamp, damp, smooth, lerp } from './util.js';
 import { AIR, PARS } from './wind.js';
 import { SUN } from './marble.js';
-const rnd = (a, b) => a + Math.random() * (b - a), END = '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}';
+import { dry } from './night.js';
+const DARK = new THREE.Color(.05, .055, .10), rnd = (a, b) => a + Math.random() * (b - a), END = '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}';
 const HASH = 'float h1(float n){return fract(sin(n*12.9898)*43758.5453);} ';
 export function makeWeather(scene, world, sand, { phone = false, calm = false } = {}) {
   const U = { ...AIR, eye: { value: new THREE.Vector3() }, at: { value: new THREE.Vector3() }, drop: { value: new THREE.Vector3() }, blown: { value: new THREE.Vector3() }, dim: { value: 1 }, dev: { value: 0 }, devAt: { value: new THREE.Vector3() }, fly: { value: 0 }, tint: sand.tints.uB, sun: { value: SUN } };
@@ -14,11 +15,11 @@ export function makeWeather(scene, world, sand, { phone = false, calm = false } 
   /** n small pictures, each placed by the shader from four random numbers (`s`). `p` is the corner, -1..1. */
   const many = (n, main, frag, o = {}, corners = [-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], idx = [0, 1, 2, 0, 2, 3]) => {
     const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(corners, 3)); g.setIndex(idx); g.setAttribute('s', new THREE.InstancedBufferAttribute(Float32Array.from({ length: n * 4 }, Math.random), 4)); g.instanceCount = n;
-    const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, side: THREE.DoubleSide, ...o, vertexShader: DECL + HASH + 'attribute vec4 s; varying vec2 p; varying float a; varying vec4 c; void main(){ p=position.xy; a=1.; c=s; vec3 w; ' + main + ' gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); }', fragmentShader: DECL + 'varying vec2 p; varying float a; varying vec4 c; void main(){ ' + frag + END })); m.frustumCulled = false; m.visible = false; m.renderOrder = 4; scene.add(m); return m;
+    const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, side: THREE.DoubleSide, ...o, vertexShader: DECL + HASH + 'attribute vec4 s; varying vec2 p; varying float a; varying vec4 c; void main(){ p=position.xy; a=1.; c=s; vec3 w; ' + main + ' gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); }', fragmentShader: DECL + 'varying vec2 p; varying float a; varying vec4 c; void main(){ ' + frag + END })); m.frustumCulled = false; m.visible = false; m.renderOrder = 4; scene.add(dry(m)); return m;
   };
   const k = phone ? .6 : 1;
   // each drop is a very thin streak along its way, as the eye sees it; none falls close to the eye, where it would hide the game
-  const rain = many(2000 * k | 0, 'vec3 B=vec3(24.,14.,24.), v=normalize(vec3(uWd.x*(.05+uWv*.42),-1.,uWd.y*(.05+uWv*.42))); w=eye+mod(s.xyz*B+drop-eye,B)-B*.5; vec3 e=w-eye; float d=length(e); vec3 sd=normalize(cross(v,e)); w+=sd*p.x*(.0026+d*.001)+v*p.y*(.15+.13*s.w); a=smoothstep(2.4,5.5,d)*smoothstep(13.,8.,d)*(.35+.65*h1(s.w*91.)); if(s.w>uRain*1.02) w=eye-vec3(0.,99.,0.);', 'float x=1.-abs(p.x); gl_FragColor=vec4(vec3(.90,.94,.98)*(.35+.65*dim),a*x*.62*smoothstep(1.,.2,abs(p.y)));');
+  const rain = many(2000 * k | 0, 'vec3 B=vec3(24.,14.,24.), v=normalize(vec3(uWd.x*(.05+uWv*.42),-1.,uWd.y*(.05+uWv*.42))); w=eye+mod(s.xyz*B+drop-eye,B)-B*.5; vec3 e=w-eye; float d=length(e); vec3 sd=normalize(cross(v,e)); w+=sd*p.x*(.0026+d*.001)+v*p.y*(.15+.13*s.w); a=smoothstep(2.4,5.5,d)*smoothstep(13.,8.,d)*(.35+.65*h1(s.w*91.)); c.z=0.; if(uNight>0.) for(int i=0;i<4;i++){ vec3 q=w-uLamp[i].xyz; c.z+=uNight/(1.+.035*dot(q,q)); } if(s.w>uRain*1.02) w=eye-vec3(0.,99.,0.);', 'float x=1.-abs(p.x); gl_FragColor=vec4(vec3(.90,.94,.98)*mix(.35+.65*dim,.22,uNight)+vec3(1.5,1.02,.55)*c.z,a*x*.62*smoothstep(1.,.2,abs(p.y)));');
   // where a drop strikes, a tiny crown jumps up
   const crown = many(320 * k | 0, 'float T=uWt*2.7+s.x*7., n=floor(T), f=fract(T); vec2 r=vec2(h1(n+s.y*431.),h1(n*1.7+s.z*977.))-.5; w=vec3(at.x+r.x*19.,.035,at.z+r.y*19.); vec3 e=w-eye; vec3 sd=normalize(vec3(-e.z,0.,e.x)); w+=sd*p.x*(.02+.035*f)+vec3(0.,(p.y+1.)*(.022+.05*f*(1.6-f)),0.); a=(1.-f)*step(s.w,uRain); c.x=f;', 'float r=length(vec2(p.x,(p.y+1.)*.55)), g=atan(p.x,p.y+1.05), q=smoothstep(.95,.3,r)*smoothstep(.5,.1,abs(fract(g*1.6+.5)-.5)*(.6+r*1.6))*step(.12,r); gl_FragColor=vec4(vec3(.88,.92,.96)*(.5+.5*dim),q*a*.42);');
   // grains of sand jumping along just above the ground, as they do in a strong wind
@@ -45,7 +46,7 @@ export function makeWeather(scene, world, sand, { phone = false, calm = false } 
   return {
     now, get gust() { return gust; },
     /** Another court, or another match: the weather is there at once. */
-    settle(s, pits) { Object.assign(now, want(s)); last = s.k === 'wind' ? '' : s.k; if (s.k !== 'wind') left = 0; const a = s.dir; AIR.uWd.value.set(Math.cos(a), Math.sin(a)); for (const o of pools) { scene.remove(o); o.geometry.dispose(); } bottom = pits.map(p => height(p.x, p.z)); pools = pits.map(p => { const o = new THREE.Mesh(new THREE.CircleGeometry((p.r || .66) * .97, 40).rotateX(-Math.PI / 2), wm); o.position.set(p.x, -9, p.z); o.renderOrder = 3; o.visible = false; scene.add(o); return o; }); },
+    settle(s, pits) { Object.assign(now, want(s)); last = s.k === 'wind' ? '' : s.k; if (s.k !== 'wind') left = 0; const a = s.dir; AIR.uWd.value.set(Math.cos(a), Math.sin(a)); for (const o of pools) { scene.remove(o); o.geometry.dispose(); } bottom = pits.map(p => height(p.x, p.z)); pools = pits.map(p => { const o = new THREE.Mesh(new THREE.CircleGeometry((p.r || .66) * .97, 40).rotateX(-Math.PI / 2), wm); o.position.set(p.x, -9, p.z); o.renderOrder = 3; o.visible = false; scene.add(dry(o)); return o; }); },
     onThunder(f) { heard = f; },
     /** A marble falls into the water of a hole. */
     splash(x, z, v) { const y = pools[0]?.position.y ?? 0; pool.hit.value.set(x, z, 0, clamp(.3 + v / 9, .3, 1)); for (let i = 0, n = Math.min(30, 6 + v * 3 | 0); i < n; i++) { const j = spray.i = (spray.i + 1) % N, a = Math.random() * 6.283, q = rnd(.3, .9 + v * .12); spray.p.set([x + Math.cos(a) * .15, y + .02, z + Math.sin(a) * .15], j * 3); spray.v[j] = [Math.cos(a) * q, rnd(1.2, 2.2 + v * .22), Math.sin(a) * q]; } spray.live = true; },
@@ -59,7 +60,7 @@ export function makeWeather(scene, world, sand, { phone = false, calm = false } 
       const wind = 2 + v * 11; U.blown.value.x += d.x * wind * dt; U.blown.value.z += d.y * wind * dt; const f = 12.5; U.drop.value.x += d.x * (.05 + v * .42) * f * dt; U.drop.value.z += d.y * (.05 + v * .42) * f * dt; U.drop.value.y -= f * dt; U.eye.value.copy(eye); U.at.value.set(at.x, 0, at.z); U.fly.value = damp(U.fly.value, smooth(.38, .8, v) * (1 - now.rain * .7), 1, dt);
       // lightning lights up the clouds once, softly; the thunder comes later
       if (now.rain > .85 && (bolt -= dt) <= 0) { bolt = rnd(11, 26); if (!calm) flash = 1; late = rnd(.9, 3.2); } if (late > 0 && (late -= dt) <= 0) heard?.(); flash = damp(flash, 0, 4.5, dt); if (flash < .01) flash = 0;
-      const dim = U.dim.value = (1 - now.gloom * .42) * (1 - dusk * .55) + flash * .3; AIR.uShine.value.setRGB(lerp(.46, .50, now.gloom) * dim, lerp(.64, .55, now.gloom) * dim, lerp(.84, .60, now.gloom) * dim);
+      const dim = U.dim.value = (1 - now.gloom * .42) * (1 - dusk * .55) + flash * .3; AIR.uShine.value.setRGB(lerp(.46, .50, now.gloom) * dim, lerp(.64, .55, now.gloom) * dim, lerp(.84, .60, now.gloom) * dim); if (AIR.uNight.value) AIR.uShine.value.lerp(DARK, AIR.uNight.value * .9);
       world.weather(now, flash, AIR.uWp.value * .012);
       // the little whirlwind
       if (devT >= 0) { devT += dt; const o = U.devAt.value; o.x += devDir[0] * dt; o.z += devDir[1] * dt; o.y = height(o.x, o.z); U.dev.value = smooth(0, 2, devT) * (1 - smooth(11, 14, devT)); if (devT > 14) { devT = -1; devNext = rnd(60, 170); } } else if ((devNext -= dt) <= 0) { if (now.wet < .1 && now.cloud < .6 && !dusk && !calm) this.whirl(); else devNext = 20; }

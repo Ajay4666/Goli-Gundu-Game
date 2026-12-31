@@ -83,6 +83,8 @@ Run `npm install` once, then `npm run build` after each change.
 | `src/kids.js`, `src/hand.js`, `src/world.js` | Bodies and movement, hands, sky and village |
 | `src/face.js` | Faces: the moods (`MOODS`), and which of them come by themselves as a marble gets damaged (`IDLE`) |
 | `src/weather.js`, `src/wind.js` | How wind, flying sand, rain and water look. Which weather comes, and how often, is in `SKIES`, `WINDY` and `RAINY` in `src/rules.js`. |
+| `src/night.js` | Night: the street lamps, strings of bulbs, and the wet ground as a mirror |
+| `src/bazaar.js` | The bazaar: houses built from parts, shining boards, traffic |
 | `src/beach.js`, `src/school.js`, `src/tea.js`, `src/amazon.js`, `src/props.js` | The beach, the school, the tea stall, the Amazon forest, and things they share. Where marbles bounce and where fights happen is in `MAPS` in `src/physics.js`. |
 | `src/main.js`, `src/style.css` | Controls, camera, menus |
 
@@ -95,6 +97,14 @@ Run `npm install` once, then `npm run build` after each change.
 Removing and a new host are in the match menu (`petition` and `counted` in `server.mjs`).
 
 A player who leaves an online match, or closes the browser, keeps the place for as long as the match goes on. Their turns are left out. To come back: press "Go back in" on the page after **Play**, or type the room code with the same name as before (this also works from another phone). If everybody is away for two minutes the room closes.
+
+## Day, night and picture quality
+
+"Light" (day or night) and "Graphics" stand on the page after **Play** and in the match menu. Both are only for the own screen, so friends in one room may choose differently. The bazaar is always lit at night, with a fine rain that is only seen: marbles roll there as on dry ground until it really rains in the match (`air` in `src/main.js`).
+
+`AIR.uNight` (`src/wind.js`) goes from 0 to 1 and turns everything at once: sky, lamps, windows (`LIT` in `src/world.js`), glass, rain. When the ground is wet, `makeMirror` draws the scene a second time upside down with fewer pixels, and the ground shows it: sharp in puddles, as long streaks elsewhere. Things on the layer `DRY` are left out of it. The beams under the lamps are in `src/look.js`.
+
+Low, Medium and High are fixed (`GFX` in `src/main.js`). Auto starts with the best and steps down by itself: first the fine mirror, then the contact shading, then mirror and beams, last the number of pixels.
 
 ## Sun, weather, stones and damage
 
