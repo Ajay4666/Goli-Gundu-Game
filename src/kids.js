@@ -9,6 +9,7 @@ import { height, R } from './physics.js';
 import { makeFace } from './face.js';
 import { wearing } from './fancy.js';
 import { FORMS } from './fans.js';
+import { FOLK } from './folk.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const BONES = { root: [null, 0, 0, 0], pelvis: ['root', 0, 4, 0], spine: ['pelvis', 0, 4.6, 0], chest: ['spine', 0, 5.4, 0], head: ['chest', 0, 6.62, .03], 'arm*': ['chest', .8, 6.05, 0], 'fore*': ['arm*', .98, 4.72, 0], 'hand*': ['fore*', 1.04, 3.45, .06], 'leg*': ['pelvis', .36, 3.95, 0], 'shin*': ['leg*', .4, 2.1, .06], 'foot*': ['shin*', .4, .35, 0] };
 
@@ -21,7 +22,7 @@ let eyeMat; const std = (color, rough = .8, o = {}) => new THREE.MeshStandardMat
 
 function build(s, G) {
   G *= 1.2; // a little coarser than it could be: nobody sees it, and people are the heaviest thing in a fight
-  const S = s.skin, dark = shade(S, .78), lip = '#' + new THREE.Color(S).lerp(new THREE.Color('#a8322e'), .45).getHexString(), H = s.hairc || (s.grey ? '#d9d5cc' : '#17100d'), long = s.low === 'veshti' || s.low === 'long', skirt = s.low === 'skirt', form = FORMS[s.form] || {};
+  const S = s.skin, dark = shade(S, .78), lip = '#' + new THREE.Color(S).lerp(new THREE.Color('#a8322e'), .45).getHexString(), H = s.hairc || (s.grey ? '#d9d5cc' : '#17100d'), long = s.low === 'veshti' || s.low === 'long', skirt = s.low === 'skirt', form = FORMS[s.form] || FOLK[s.form] || {};
   // suits: `arm`, `leg`, `shoe`, `hand`, `neck` have their own colour; `arms` makes the arms thicker; `flat`: a mask without nose, lips and ears
   const A = s.arm || S, W = s.leg || (long && s.shoe) || S, N = s.neck || S, K = s.arms || 1;
   const part = (prims, o) => { const g = buildCreature({ size: 1, k: .1, cell: .076 * G, rough: .6, fur: .05, glow: '#5a2210', crisp: !!s.form, bones: BONES, prims, ...o }); let m; g.traverse(q => { if (q.isSkinnedMesh) m = q; }); return [g, m]; };
@@ -36,7 +37,7 @@ function build(s, G) {
   const web = s.web ? '{ float wx=vBind.x, wy=vBind.y-7.25, wz=vBind.z-.05, wr=length(vec2(wx,wy)), wa=atan(wx,wy)*1.9099, wt=atan(wr,wz)*3.1+.22*abs(sin(wa*3.1416)); float wl=min(abs(fract(wa+.5)-.5)*.5236*max(wr,.05),abs(fract(wt)-.5)*.2); diffuseColor.rgb*=1.-.94*(1.-smoothstep(.012,.024,wl)); }' : '';
   // head: skull, jaw, cheeks, nose, lips and ears
   const skull = join(part([
-    ell('head', [0, 7.38, .02], [.6, .68, .64], S), ell('head', [0, 7.0, .2], [.4, .36, .4], S), ell('head|', [.25, 7.1, .4], [.2, .18, .17], S), ...(s.flat ? [ell('head', [0, 7.24, .3], [.4, .3, .34], S)] : [cap('head', [0, 7.4, .62], [0, 7.18, .74], .055, .085, S), ell('head|', [.075, 7.14, .67], [.068, .055, .075], S),
+    ...(form.bare ? [] : [ell('head', [0, 7.38, .02], [.6, .68, .64], S), ell('head', [0, 7.0, .2], [.4, .36, .4], S), ell('head|', [.25, 7.1, .4], [.2, .18, .17], S)]), ...(form.bare ? [] : s.flat ? [ell('head', [0, 7.24, .3], [.4, .3, .34], S)] : [cap('head', [0, 7.4, .62], [0, 7.18, .74], .055, .085, S), ell('head|', [.075, 7.14, .67], [.068, .055, .075], S),
     ell('head|', [.6, 7.27, -.02], [.075, .17, .12], S), ell('head|', [.625, 7.27, .01], [.045, .1, .07], dark), ell('head', [0, 6.94, .585], [.12, .034, .055], shade(lip, .85)), ell('head', [0, 6.885, .575], [.11, .042, .055], lip), cap('head|', [.09, 6.915, .575], [.215, 6.985, .5], .032, .022, lip)]), ell('head', [0, 6.74, .46], [.15, .11, .12], S), ell('head|', [.24, 7.52, .52], [.17, .05, .07], S),
     ...(form.skull?.(S) || []), ...(web ? [cap('head', [0, 7.5, -.02], [0, 8.24, -.26], .66, .52, S)] : []),
   ], { cell: .05 * Math.min(G, 1.3), k: web ? .12 : .05, ...(web ? { glsl: web } : {}) }));
@@ -87,7 +88,7 @@ function build(s, G) {
   if (s.band) { const b = new THREE.Mesh(new THREE.TorusGeometry(.635, .055, 8, 32), std(s.band)); b.rotation.x = Math.PI / 2 - .12; put('head', b, 0, 7.72, -.02); }
   wearing(s, BONES, B);
   const hands = {}; for (const [n, m] of [['L', -1], ['R', 1]]) { const h = hands[n] = {}; for (const p of n === 'R' ? ['rest', 'bow', 'drawn', 'sprung', 'fist'] : ['rest', 'pinch', 'let', 'fist']) { const o = smallHand(p, smat); o.scale.set(m, 1, 1); o.visible = p === 'rest'; if (m < 0) { o.material = smat.clone(); o.material.onBeforeCompile = smat.onBeforeCompile; o.material.customProgramCacheKey = smat.customProgramCacheKey; } B['hand' + n].add(o); h[p] = o; } }
-  g.traverse(o => { if (o.isSkinnedMesh) { o.frustumCulled = false; } }); const mien = makeFace({ put, S, skull, lidM, eyes, lids, brows, smile, shades: dark2, eye: s.eye, tint: s.tint });
+  g.traverse(o => { if (o.isSkinnedMesh) { o.frustumCulled = false; } }); const mien = makeFace({ put, S, skull, lidM, eyes, lids, brows, smile, shades: dark2, eye: s.eye, tint: s.tint, muzzle: s.muzzle, droop: s.droop, worry: s.worry, lid: s.lid });
   return { g, B, hands, eyes, lids, mien };
 }
 
@@ -109,12 +110,12 @@ const AT = V(-.5, 0, 2.55); // where the marble lies when this figure shoots
 /** `coarse` above 1 gives a lighter figure, for crowded matches. */
 const HEAD = 1.2; // everybody has a rather big head; damage makes it bigger still
 export function makeKid(spec, coarse = 1) {
-  const { g, B, hands, eyes, lids, mien } = build(spec, coarse), Z = spec.size || 1, st = { up: 0, aim: 0, joy: 0, sad: 0, y: 0, x: 0, pull: 0, flick: 9, ph: 0, blink: 2, seed: Math.random() * 9, first: true }, to = { x: 0, z: 0, face: null }, foot = V(), pole = V(), T = V(), q = new THREE.Quaternion(); g.scale.setScalar(Z); g.rotation.order = 'YXZ'; let size = HEAD, grow = HEAD, spring = 0; const swell = dt => { spring += ((grow - size) * 260 - spring * 13) * dt; size = clamp(size + spring * dt, .9, 2.4); B.head.scale.setScalar(size); }, body = { g, B, hands, eyes, lids, Z, st, reach, face };
+  const { g, B, hands, eyes, lids, mien } = build(spec, coarse), Z = spec.size || 1, W = Z * (spec.wide || 1), st = { up: 0, aim: 0, joy: 0, sad: 0, y: 0, x: 0, pull: 0, flick: 9, ph: 0, blink: 2, seed: Math.random() * 9, first: true }, to = { x: 0, z: 0, face: null }, foot = V(), pole = V(), T = V(), q = new THREE.Quaternion(); g.scale.set(W, Z, W); g.rotation.order = 'YXZ'; let size = HEAD, grow = HEAD, spring = 0; const swell = dt => { spring += ((grow - size) * 260 - spring * 13) * dt; size = clamp(size + spring * dt, .9, 2.4); B.head.scale.setScalar(size); }, body = { g, B, hands, eyes, lids, Z, W, st, reach, face };
   const egg = { t: 9, g: null }; /** A broken egg on the forehead: it runs down over the face and drops off. */
   const splat = () => { if (!egg.g) { const w = egg.g = new THREE.Group(), white = new THREE.MeshStandardMaterial({ color: '#fbf7ea', roughness: .12 }), yolk = new THREE.MeshStandardMaterial({ color: '#ffab12', roughness: .1, emissive: '#5a2c00' }), shell = new THREE.MeshStandardMaterial({ color: '#f3dcc0', roughness: .7, side: THREE.DoubleSide }), ball = new THREE.SphereGeometry(1, 18, 12), put = (m, x, y, z, a, b, c) => { const o = new THREE.Mesh(ball, m); o.position.set(x, y, z); o.scale.set(a, b, c); w.add(o); return o; };
     put(white, 0, 0, 0, .4, .3, .1); put(white, -.26, -.2, -.03, .16, .3, .08); put(white, .22, -.3, -.02, .13, .36, .08); put(white, .36, .08, -.09, .18, .15, .08); put(yolk, .02, .03, .07, .19, .18, .13); egg.drop = put(yolk, .1, -.3, .05, .06, .16, .06); const s = new THREE.Mesh(new THREE.SphereGeometry(.24, 9, 6, 0, 6.3, 0, 1.4), shell); s.position.set(-.12, .5, -.12); s.rotation.z = .35; w.add(s); B.head.add(w); } egg.t = 0; egg.g.visible = true; };
   const runEgg = dt => { if (egg.t > 5) return; egg.t += dt; const k = egg.t / 4.2; if (k >= 1) { egg.t = 9; egg.g.visible = false; return; } const pop = Math.min(1, egg.t * 14), end = 1 - smooth(.85, 1, k); egg.g.scale.set(pop * end, pop * (1 + k * .7) * end, pop * end); egg.g.position.set(0, 1.08 - k * .5, .5 + k * .08); egg.drop.position.y = -.3 - (egg.t * .5) % .5; };
-  const calm = () => { if (st.body) { st.body = null; st.yaw = null; g.rotation.x = g.rotation.z = 0; g.scale.setScalar(Z); for (const n of ['handL', 'handR', 'footR']) B[n].scale.setScalar(1); egg.t = 9; egg.g && (egg.g.visible = false); for (const n of ['L', 'R']) for (const h in hands[n]) hands[n][h].visible = h === 'rest'; } st.act = null; };
+  const calm = () => { if (st.body) { st.body = null; st.yaw = null; g.rotation.x = g.rotation.z = 0; g.scale.set(W, Z, W); for (const n of ['handL', 'handR', 'footR']) B[n].scale.setScalar(1); egg.t = 9; egg.g && (egg.g.visible = false); for (const n of ['L', 'R']) for (const h in hands[n]) hands[n][h].visible = h === 'rest'; } st.act = null; };
   return {
     g, spec, rage: mien.rage, mood: mien.mood, get feels() { return mien.now; }, still: mien.hold, /** 0: usual size, 1: swollen to almost twice that. */ head(v, now) { grow = HEAD * (1 + v * .8); if (now) { size = grow; spring = 0; } }, 
     /** Before the fight: 'stand' or 'angry', at a place and facing a way. */
@@ -123,7 +124,7 @@ export function makeKid(spec, coarse = 1) {
     fight(f, time, dt) { st.act = 'fight'; swell(dt); st.up = 1; to.x = f.x; to.z = f.z; to.face = f.face; const b = st.body; if (b?.slid) { g.position.x += b.slid[0]; g.position.z += b.slid[1]; } pose(body, f, time, dt); if (f.m === 'hurt') mien.mood('hurt', .35); else if (f.fall != null && f.u > .5) mien.mood('dizzy', .5); mien.tick(time, dt, B.head); runEgg(dt); }, splat, squash(k) { if (st.body) st.body.spring.sq[1] -= k; }, hurt(move, from, k) { spring += 3 * k; if (st.body) jolt(st.body, move, from, k); }, get chin() { return (6.35 + size * .55) * Z; }, headAt(v) { return B.head.getWorldPosition(v); }, limbAt(n, v) { return B[n].getWorldPosition(v); },
     cheer() { st.joy = 2; mien.mood('laugh', 2.4); }, sulk() { st.sad = 1.8; mien.mood(Math.random() < .5 ? 'sulk' : 'cry', 2.2); }, flick() { st.flick = 0; }, sit(x, z) { calm(); to.x = x; to.z = z; to.face = null; if (st.first) this.jump(); }, jump() { g.position.set(to.x, height(to.x, to.z), to.z); st.first = false; },
     /** Squat behind a marble: the right hand stands on its thumb with the finger drawn, the left hand pinches the marble to its tip. */
-    shootFrom(b, ang, pull) { calm(); const f = Math.PI - ang, s = Math.sin(f) * Z, c = Math.cos(f) * Z; to.x = b.x - (AT.x * c + AT.z * s); to.z = b.z - (-AT.x * s + AT.z * c); to.face = f; st.pull = pull; },
+    shootFrom(b, ang, pull) { calm(); const f = Math.PI - ang, s = Math.sin(f) * W, c = Math.cos(f) * W; to.x = b.x - (AT.x * c + AT.z * s); to.z = b.z - (-AT.x * s + AT.z * c); to.face = f; st.pull = pull; },
     /** Where the marble is held, in the world; null when it is not in the hands. */
     holds(v) { if (st.act || st.aim * (1 - st.up) < .6) return null; g.updateMatrixWorld(); return g.localToWorld(v.copy(bow(st.pull > .35 ? 1 : 0, 1).marble).add(AT)); },
     /** How big it is there. */
