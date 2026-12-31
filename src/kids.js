@@ -120,7 +120,7 @@ export function makeKid(spec, coarse = 1) {
     /** Where the marble is held, in the world; null when it is not in the hands. */
     holds(v) { if (st.act || st.aim * (1 - st.up) < .6) return null; g.updateMatrixWorld(); return g.localToWorld(v.copy(bow(st.pull > .35 ? 1 : 0, 1).marble).add(AT)); },
     /** How big it is there. */
-    goli: GOLI * Z,
+    goli: GOLI, // a tall player holds the same marble as everybody else
     /** Height of the top of the head, for the name. */
     get top() { return g.position.y + (lerp(5.35, 8.6, st.up) + (size - 1) * 1.5) * Z; }, get near() { return Math.hypot(to.x - g.position.x, to.z - g.position.z) < .12 && st.up < .2 && st.aim > .85; },
     tick(time, dt, look) {
