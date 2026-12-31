@@ -36,10 +36,12 @@ export const LOOKS = [
   [19, '#7a4a22', '#b98a55', '#ffffff', 'coconut'],
   [19, '#a9b8c6', '#26323f', '#ffffff', 'robot'],
   [19, '#5fbf3f', '#12400e', '#ffffff', 'frog'],
+  [19, '#c8102a', '#1d49b0', '#ffffff', 'shield'],
+  [19, '#15191b', '#5cf03a', '#ffffff', 'watch'],
 ];
 export const NAMES = ['Fire Cat', 'Blue Cat', 'Soda Glass', 'Parrot', 'Candy Cane', 'Orange Bar', 'Goli Soda', 'School Bus', 'Grape Twist', 'Mint Cream', 'Night Rider', 'Honey Drop', 'Ladybird', 'Sea Lemon', 'Pink Milk', 'Blue Polka', 'Rose Milk', 'Bubble Gum', 'Bee Sting', 'Cheetah', 'Lime Jet', 'Jamun', 'Zebra', 'Mango Leaf',
   'Galaxy', 'Rainbow', 'Beach Ball', 'Spooky Eye', 'Happy Face', 'Hot Lava', 'Watermelon', 'Pure Gold', 'Football', 'Aurora', 'Mela Ball', 'Cat Eye', 'Blushing Face', 'Ice Crack', 'Cotton Candy', 'Silver Star',
-  'Laughing Laddu', 'Angry Chilli', 'Sleepy Moon', 'Meesai Mama', 'Cool Kathirikai', 'One-Eye Ogre', 'Crazy Eyes', 'Medu Vadai', 'Half Boil', 'Doughnut', 'Piggy', 'Panda', 'Smiling Skull', 'Shocked Coconut', 'Tin Robot', 'Fly Eater'];
+  'Laughing Laddu', 'Angry Chilli', 'Sleepy Moon', 'Meesai Mama', 'Cool Kathirikai', 'One-Eye Ogre', 'Crazy Eyes', 'Medu Vadai', 'Half Boil', 'Doughnut', 'Piggy', 'Panda', 'Smiling Skull', 'Shocked Coconut', 'Tin Robot', 'Fly Eater', 'Star Shield', 'Alien Watch'];
 export function marble([kind, a, b, tint, name]) {
   const solid = kind % 2 === 1;
   const m = new THREE.ShaderMaterial({

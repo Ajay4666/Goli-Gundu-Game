@@ -1,6 +1,6 @@
 # Goli Gundu (கோலி குண்டு)
 
-A 3D game of village marbles for the browser. Play against the computer, or online with friends in a room. Choose from 41 characters, 21 boys and 20 girls, all dressed up (a robot, a king, a traffic light, a girl caught by a fish and others), 56 marbles (16 of them jokes: faces and food) and five places: the village, the beach, the tea stall, the school and a clearing in the Amazon forest. Play alone against everybody, or in two teams: 2 v 2, 3 v 3, 4 v 4, 5 v 5, or 10 v 10 in a room.
+A 3D game of village marbles for the browser. Play against the computer, or online with friends in a room. Choose from 62 characters: 20 boys and 20 girls, all dressed up (a robot, a king, a traffic light, a girl caught by a fish and others), and 22 fan-made joke heroes, 58 marbles (18 of them painted: faces, food, a star shield and an alien watch) and five places: the village, the beach, the tea stall, the school and a clearing in the Amazon forest. Play alone against everybody, or in two teams: 2 v 2, 3 v 3, 4 v 4, 5 v 5, or 10 v 10 in a room.
 
 ## Play
 
@@ -23,7 +23,7 @@ Friends on the same Wi-Fi use the "On your network" address. A firewall may need
 | Game | How to win |
 | --- | --- |
 | One hole | Everybody throws from 30 m. The order is drawn by lot (red and blue by turns in team play), and the next throws when the marble has stopped. Then the nearest plays first. Each shot has a 15 second clock. A bar shows the life of every marble, above the marble and in the list. Get in the hole, hit a marble from it, get back in: 10 points, then again. Miss a step and the turn passes. Two in the hole on the opening throw: they throw again. Two in the hole during play: the shooter must knock the other out, or the other player answers. Hits take life by impact speed and by how central they are, from 1 to 20 of 100; at zero a marble shatters and its player is out. First to the target (10 to 500, set with the slider; `GOAL` in `src/rules.js`), or the last marble left, wins. The ground is 36 m wide and 48 m long before the loose sand begins, and every marble stays exactly where it stopped. |
-| Ring | Knock marbles out of the circle. You keep each one and shoot again. Most marbles wins. |
+| Last marble | No hole and no points. The marbles start in a wide circle and everybody shoots once in turn. Every hit takes life: at most 20 of 100, or what is set with **Hit damage** (10 to 50, `HIT` in `src/rules.js`). Who breaks a marble shoots again. The last marble, or team, that is not broken wins. |
 
 | Control | Action |
 | --- | --- |
@@ -77,7 +77,7 @@ Run `npm install` once, then `npm run build` after each change.
 
 | File | Contents |
 | --- | --- |
-| `src/physics.js` | Ring size, pits, friction, power |
+| `src/physics.js` | Pits, friction, power |
 | `src/rules.js` | Turns, scoring, winning |
 | `server.mjs`, `src/net.js` | Online rooms and matches |
 | `src/duel.js` | The fight: strength and speed of the moves, length, how a blow throws a body |
@@ -88,8 +88,9 @@ Run `npm install` once, then `npm run build` after each change.
 | `src/ai.js` | How well the computer plays (`SKILL`) |
 | `src/marble.js` | Marble designs (`LOOKS`) and their names. `src/marbles.webp` holds their pictures in the same order. |
 | `src/jokes.js` | The painted marbles: faces and food. |
-| `src/people.js` | The 41 characters: names, a funny line, clothes, hair, and what they wear (`wear`). `src/portraits.webp` holds their pictures in the same order. |
+| `src/people.js` | The 62 characters: names, a funny line, clothes, hair, and what they wear (`wear`). `src/portraits.webp` holds their pictures in the same order. |
 | `src/fancy.js`, `src/costumes.js` | Crowns, helmets, capes, the duck and the other things people wear |
+| `src/fans.js` | The fan-made heroes: how their bodies differ (`FORMS`, asked for by `form` in people.js) and what they wear |
 | `src/lesson.js`, `src/court.webp`, `src/hands.webp` | How to play: a film with a sample hand, five steps, one version for fingers and one for mouse and keys |
 | `src/show.js` | The living preview while choosing a character and a marble |
 | `src/kids.js`, `src/hand.js`, `src/world.js` | Bodies and movement, hands, sky and village |
@@ -139,7 +140,7 @@ The hands (`src/hand.js`, `bow()`) shoot the way goli is played: the thumb of th
 
 Most of the time the sun shines and the air is almost still. A match has one strong wind or none (`WINDY`), and one rain or none (`RAINY`, both in `src/rules.js`). Clouds come before the rain. It lasts 6 to 13 shots, and the water in the hole takes about 8 to 25 shots to go away. It fills the hole up to 25% (light rain), 50% (rain) or 75% (storm); water slows marbles in the hole, and wet sand lets them roll a little further. The weather is part of the match, so everybody in a room has the same. To see rain at once in a match against the computer, open the address with `#rain` at the end.
 
-The small stones on the court fly away when a marble hits them, and a big one slows or turns the marble. A hit takes 1 to 20 life (`WORST` in `src/rules.js`): 20 for one right in the middle at full speed (`FULL`), less when it is slower, comes from far away or hits the side. Only a hit from the hole does damage. Every turn starts with the aim at the target, but only 85 to 100% right: up to 9 degrees to one side (`astray` in `src/main.js`).
+The small stones on the court fly away when a marble hits them, and a big one slows or turns the marble. A hit takes 1 to 20 life (`WORST` in `src/rules.js`): 20 for one right in the middle at full speed (`FULL`), less when it is slower, comes from far away or hits the side. In One hole only a hit from the hole does damage; in Last marble every hit does. Every turn starts with the aim at the target, but only 85 to 100% right: up to 9 degrees to one side (`astray` in `src/main.js`).
 
 ## Sound
 

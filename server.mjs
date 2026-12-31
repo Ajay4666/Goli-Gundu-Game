@@ -5,7 +5,7 @@
 import http from 'http'; import zlib from 'zlib'; import fs from 'fs'; import os from 'os'; import path from 'path'; import { createHash, randomInt, randomUUID } from 'crypto'; import { fileURLToPath } from 'url'; import { WebSocketServer } from 'ws';
 import { setCourt, step, launch, MAPS } from './src/physics.js';
 import { PEOPLE } from './src/people.js';
-import { newGame, mine, forAI, crossed, touched, damage, settle, aimedAt, hunters, verdict, goalOf, MARBLES, CHARACTERS, SHOT, ROOM_SIZES, leave, STEEP, skip } from './src/rules.js';
+import { newGame, mine, forAI, sweep, KINDS as GAMES, touched, damage, settle, aimedAt, hunters, verdict, goalOf, hitOf, MARBLES, CHARACTERS, SHOT, ROOM_SIZES, leave, STEEP, skip } from './src/rules.js';
 import { think } from './src/ai.js';
 import { newDuel, order, tickDuel, brain, LIMIT } from './src/duel.js';
 const dir = path.dirname(fileURLToPath(import.meta.url)), local = process.argv.includes('--local'), port = +(process.env.PORT || 8000);
@@ -34,7 +34,7 @@ const rooms = new Map(), send = (ws, m) => ws?.readyState === 1 && ws.send(JSON.
 const clean = (v, n) => String(v ?? '').replace(/[^\p{L}\p{M}\p{N} _.-]/gu, '').trim().slice(0, n), num = (v, a, b) => Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : a;
 const live = r => !!r.G && !r.G.over, limit = r => r.size ? r.size * 2 : SEATS, persons = r => r.seats.filter(s => !s.bot), inTeam = (r, t) => persons(r).filter(s => s.team === t).length;
 /** The host is who opened the room, also while they are offline in a match. Somebody else gets it only by asking (see petition), or when the host has no place in the room any more. */
-const host = r => { let i = r.seats.findIndex(s => s.key && s.key === r.boss); if (i < 0) { i = r.seats.findIndex(s => s.ws); if (i >= 0) r.boss = r.seats[i].key; } return i; }, lobby = r => all(r, i => ({ t: 'room', code: r.code, you: i, host: host(r), kind: r.kind, goal: r.goal, map: r.map, size: r.size, teams: r.teams, open: r.open, bots: bots(r), time: r.time, gfx: r.gfx, limit: limit(r), playing: live(r), ask: asked(r), lan: lanIP() && `http://${lanIP()}:${port}`, players: (live(r) ? r.seats : persons(r)).map(s => ({ name: s.name, look: s.look, char: s.char, on: !!s.ws || !!s.bot, bot: s.bot, cut: s.cut, team: r.size && (live(r) || r.teams === 'pick') ? s.team : null })) }));
+const host = r => { let i = r.seats.findIndex(s => s.key && s.key === r.boss); if (i < 0) { i = r.seats.findIndex(s => s.ws); if (i >= 0) r.boss = r.seats[i].key; } return i; }, lobby = r => all(r, i => ({ t: 'room', code: r.code, you: i, host: host(r), kind: r.kind, goal: r.goal, hit: r.hit, map: r.map, size: r.size, teams: r.teams, open: r.open, bots: bots(r), time: r.time, gfx: r.gfx, limit: limit(r), playing: live(r), ask: asked(r), lan: lanIP() && `http://${lanIP()}:${port}`, players: (live(r) ? r.seats : persons(r)).map(s => ({ name: s.name, look: s.look, char: s.char, on: !!s.ws || !!s.bot, bot: s.bot, cut: s.cut, team: r.size && (live(r) || r.teams === 'pick') ? s.team : null })) }));
 /** Everybody without a place in a team goes to the smaller one. With random teams nobody has a place before the match. */
 function deal(r) { for (const s of persons(r)) if (!r.size || r.teams === 'random') s.team = null; if (r.size && r.teams === 'pick') { const n = [0, 0]; for (const s of persons(r)) if (s.team != null && n[s.team] < r.size) n[s.team]++; else s.team = null; for (const s of persons(r)) if (s.team == null) n[s.team = n[1] < n[0] ? 1 : 0]++; } }
 /** How many places the host gives to computer players when there are no teams: a friend who comes in always gets a place before them. */
@@ -94,7 +94,7 @@ function bell(r, f, ms) { clearTimeout(r.bell); r.bell = f && setTimeout(f, ms);
 // ---------- the match ----------
 function start(r) {
   r.seats = r.seats.filter(s => s.ws); if (r.seats.length + bots(r) < 2 || r.seats.some(s => s.look < 0)) return lobby(r); // everybody must have picked a marble
-  deal(r); fill(r); setCourt(r.kind, r.map); r.G = newGame(r.kind, r.seats.map(s => ({ name: s.name, look: s.look, char: s.char, ai: !!s.bot, ...(r.size ? { team: s.team } : {}) })), r.goal, r.map); r.seq = 0; r.brawl = null; r.begun = new Set(); bell(r); stopDuel(r); lobby(r); all(r, i => state(r, i)); clock(r, 0);
+  deal(r); fill(r); setCourt(r.kind, r.map); r.G = newGame(r.kind, r.seats.map(s => ({ name: s.name, look: s.look, char: s.char, ai: !!s.bot, ...(r.size ? { team: s.team } : {}) })), r.goal, r.map, r.hit); r.seq = 0; r.brawl = null; r.begun = new Set(); bell(r); stopDuel(r); lobby(r); all(r, i => state(r, i)); clock(r, 0);
 }
 /** The match is over: back to the room. Everybody picks a marble again to say they are ready; those who left lose their place. */
 function finished(r) { if (r.seats.some(s => s.ws)) r.seats = r.seats.filter(s => s.ws); for (const s of r.seats) s.look = -1; deal(r); if (r.ask) counted(r); lobby(r); }
@@ -110,7 +110,7 @@ function shot(r, a, p, e, auto) {
 }
 function play(r, how) {
   const G = r.G, who = G.turn; let n = 0, broke = null;
-  while (step(G.balls, 1 / 120, (x, y, v, c) => { touched(G, x, y); const hit = damage(G, x, y, v, c); if (hit?.broken) broke = hit.who; }, G.stones) && n++ < 7200) crossed(G); crossed(G);
+  while (step(G.balls, 1 / 120, (x, y, v, c) => { touched(G, x, y); const hit = damage(G, x, y, v, c); if (hit?.broken) broke = hit.who; }, G.stones) && n++ < 7200) sweep(G); sweep(G);
   const ev = settle(G); if (G.pend != null) broke = G.pend; const foe = broke == null ? null : hunters(G, broke)[0]?.who ?? who; r.seq++; bell(r); r.brawl = G.pend == null ? null : { a: foe, b: broke, seq: r.seq, step: 'ask', votes: G.players.map(() => null) }; r.begun.clear(); all(r, { t: 'shot', seq: r.seq, who, ...how, ev, foe, after: G }); if (G.over) { clearTimeout(r.timer); finished(r); } else clock(r, n / 120 * 1000 + 2500);
   const f = r.brawl; if (f) r.seats[broke].bot ? bell(r, () => { if (r.brawl === f) ballot(r); }, n / 120 * 1000 + 5000) : bell(r, () => ruling(r, false), n / 120 * 1000 + (r.seats[broke].ws ? 16000 : 4000)); // a computer player always asks
 }
@@ -176,7 +176,7 @@ wss.on('connection', ws => {
   });
   ws.on('close', () => { clearInterval(calm); drop(ws); });
 });
-function create(ws, m) { if (nameless(m, ws)) return; const q = { code: newCode(), seats: [], kind: 'hole', goal: 30, map: 'village', size: 0, teams: 'pick', open: false, bots: 0, time: 'day', gfx: 'auto', G: null, seq: 0 }; set(q, m); q.seats.push(person(q, m, ws)); deal(q); rooms.set(q.code, q); sit(q, 0, ws); }
+function create(ws, m) { if (nameless(m, ws)) return; const q = { code: newCode(), seats: [], kind: 'hole', goal: 30, hit: 20, map: 'village', size: 0, teams: 'pick', open: false, bots: 0, time: 'day', gfx: 'auto', G: null, seq: 0 }; set(q, m); q.seats.push(person(q, m, ws)); deal(q); rooms.set(q.code, q); sit(q, 0, ws); }
 function enter(q, m, ws) { if (nameless(m, ws)) return; q.seats = q.seats.filter(s => s.ws); if (q.seats.length >= limit(q)) return send(ws, { t: 'no', why: `That room is full (${limit(q)} players)` }); q.G = null; q.seats.push(person(q, m, ws)); deal(q); sit(q, q.seats.length - 1, ws); }
 /** Light and graphics are the same for everybody in the room; only the host chooses them. */
 function look(r, m) { if (m.time === 'day' || m.time === 'night') r.time = m.time; if (['auto', 'low', 'medium', 'high'].includes(m.gfx)) r.gfx = m.gfx; }
@@ -184,7 +184,7 @@ function set(r, m) {
   if (typeof m.map === 'string' && Object.hasOwn(MAPS, m.map)) r.map = m.map; if (typeof m.open === 'boolean') r.open = m.open; if (m.teams === 'pick' || m.teams === 'random') r.teams = m.teams;
   if (Number.isInteger(m.bots)) r.bots = Math.max(0, Math.min(m.bots, SEATS - persons(r).length));
   if (ROOM_SIZES.includes(m.size) && (!m.size || m.size * 2 >= persons(r).length)) r.size = m.size; // never too small for the people who are already here
-  deal(r);  if (['hole', 'ring'].includes(m.kind)) r.kind = m.kind; if (Number.isFinite(m.goal)) r.goal = goalOf(m.goal); }
+  deal(r);  if (GAMES.includes(m.kind)) r.kind = m.kind; if (Number.isFinite(m.goal)) r.goal = goalOf(m.goal); if (Number.isFinite(m.hit)) r.hit = hitOf(m.hit); }
 function drop(ws) { // during a match the seat is kept, so a player who left or lost the connection can come back
   const r = ws.room; if (!r) return; ws.room = null; const i = r.seats.findIndex(s => s.ws === ws); if (i < 0) return; const on = live(r); if (on) { r.seats[i].ws = null; if (may(r.G, i) && !r.seats.some((s, k) => s.ws && may(r.G, k))) clock(r, Math.max(0, r.free - Date.now())); } else r.seats.splice(i, 1);
   if (!on) stopDuel(r);

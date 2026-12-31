@@ -1,7 +1,7 @@
 // The rules of motion: marbles rolling on uneven sand. No graphics in here, so the computer players
 // can run the same simulation in their head before they shoot.
 import { noise, smooth } from './util.js';
-export const R = .2, RING = 3.4, LINE = 8, EDGE = 18, PIT_R = .66, PIT_D = .4, VMAX = 21;
+export const R = .2, LINE = 8, EDGE = 18, PIT_R = .66, PIT_D = .4, VMAX = 21;
 export const PITS = [{ x: 0, z: 3 }, { x: 0, z: -1.2 }, { x: 0, z: -5.4 }];
 export const ROLL = 4.6;
 // One-hole game: thrown from FAR to HOLE. That stretch stands for 30 metres.
@@ -27,7 +27,7 @@ export const THROW = .42; // usual angle of the opening throw, in radians
 export const vmax = () => long ? 26 : VMAX;
 /** The weather changes how the ground rolls: wet 0..1, and how full of rain water the holes are, 0..1. */
 export const setSky = s => { wet = s?.wet || 0; water = s?.water || 0; };
-export const setCourt = (kind, where, sky) => { setSky(sky); map = MAPS[where] || MAPS.village; long = kind === 'hole'; pits = long ? [HOLE] : kind === 'pits' ? PITS : []; };
+export const setCourt = (kind, where, sky) => { setSky(sky); map = MAPS[where] || MAPS.village; long = kind !== 'pits'; pits = kind === 'hole' ? [HOLE] : kind === 'pits' ? PITS : []; };
 /** How far a point is outside the playing area (0 or less: inside). */
 export const outside = (x, z) => long ? Math.max(Math.abs(x) - 18, -25 - z, z - 23) : len(x, z) - EDGE;
 export const activePits = () => pits;
@@ -42,9 +42,9 @@ export const inPit = (b, p) => len(b.x - p.x, b.z - p.z) < (p.r || PIT_R) * .8;
 export const ball = (x, z, o = {}) => ({ x, z, vx: 0, vz: 0, ...o });
 const E = .02;
 
-/** Small stones on the ground: [x, z, radius] while they lie still, then also [.., vx, vz, height, speed upwards]. None in the way of the first throw, near a pit or in the ring. */
+/** Small stones on the ground: [x, z, radius] while they lie still, then also [.., vx, vz, height, speed upwards]. None in the way of the first throw, or near a pit. */
 export function scatter(kind, name, n = 64) {
-  const all = kind === 'hole', out = [], near = all ? [[HOLE.x, HOLE.z, 2.4]] : kind === 'pits' ? PITS.map(p => [p.x, p.z, 1.5]) : [[0, 0, RING + .6]], start = all ? FAR : kind === 'ring' ? LINE : LINE;
+  const all = kind !== 'pits', out = [], near = kind === 'hole' ? [[HOLE.x, HOLE.z, 2.4]] : all ? [] : PITS.map(p => [p.x, p.z, 1.5]), start = all ? FAR : LINE;
   for (let k = 0; k < 900 && out.length < n; k++) {
     const x = (Math.random() * 2 - 1) * 17, z = all ? -24 + Math.random() * 46 : (Math.random() * 2 - 1) * 17; if (!all && len(x, z) > 17 || Math.abs(z - start) < 2.2 && Math.abs(x) < 6.5 || near.some(([a, b, r]) => len(x - a, z - b) < r) || out.some(s => len(s[0] - x, s[1] - z) < .5)) continue;
     const lane = Math.abs(x) < 4; out.push([x, z, lane ? .04 + Math.random() * .035 : .045 + Math.random() ** 2 * .095]); // big ones lie at the sides

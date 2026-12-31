@@ -35,8 +35,20 @@ const FRONT = {
   coconut(t) { for (let i = 0; i < 46; i++) { const a = i * 2.4, d = .3 + (i % 9) * .085, X = Math.cos(a) * d, Y = Math.sin(a) * d; t.line(i % 2 ? '#b98a55' : '#3a1f0c', .025, [X, Y], [X * 1.16 + .03, Y * 1.16 - .05]); } t.pair(e => t.dot('#2a1204', e * .28, -.2, .15, .17).dot('#fff', e * .28, -.2, .1).dot(INK, e * .28, -.19, .05)).dot('#2a1204', 0, .32, .17, .24).dot('#ff5a6e', 0, .44, .1, .08); },
   robot(t) { t.pair(e => t.dot('#26323f', e * .34, -.16, .23).ring('#dfe8f0', e * .34, -.16, .23, .05).dot(e > 0 ? '#4fe0ff' : '#ff4a3a', e * .34, -.16, .12).dot('#fff', e * .34 - .04, -.2, .035).dot('#5d6874', e * .84, .1, .06)).shape('#26323f', [-.48, .3], [.48, .3], [.48, .6], [-.48, .6]); for (let i = 0; i < 6; i++) t.shape(i % 2 ? '#ffd034' : '#4fe34a', [-.42 + i * .145, .35], [-.32 + i * .145, .35], [-.32 + i * .145, .55], [-.42 + i * .145, .55]); t.line('#5d6874', .06, [0, -.6], [0, -.9]).dot('#ff4a3a', 0, -.9, .09).line('#5d6874', .03, [-.9, -.5], [.9, -.5]); },
   frog(t) { t.pair(e => t.dot('#2f8f2a', e * .4, -.46, .31).eye(e * .4, -.46, .24, -e * .2, .15, .5).dot('#2c6f24', e * .09, .0, .035).dot('#ffa0a8', e * .62, .22, .11, .07)).bow('#12400e', .075, [-.66, .16], [0, .68], [.66, .16]).shape('#ff4d6e', [.1, .4], [.3, .34], [.36, .76, .24, .8], [.12, .78, .1, .4]).dot(INK, .23, .74, .06).dot('#dff4ff', .17, .68, .05, .03).dot('#dff4ff', .3, .68, .05, .03); },
+  shield(t) {
+    t.dot('#c8102a', 0, 0, 1).dot('#eef1f4', 0, 0, .79).dot('#c8102a', 0, 0, .585).dot('#1d49b0', 0, 0, .385); for (const r of [.79, .585, .385]) t.ring('#5a0d18', 0, 0, r, .014);
+    for (let r = .42; r < 1; r += .045) t.ring('rgba(255,255,255,.10)', 0, 0, r, .01); // turned metal
+    for (const [a, c] of [[-2.2, .30], [.94, .22]]) t.shape(`rgba(255,255,255,${c})`, [0, 0], [Math.cos(a - .2), Math.sin(a - .2)], [Math.cos(a + .2), Math.sin(a + .2)]);
+    const star = k => Array.from({ length: 10 }, (_, i) => { const r = (i % 2 ? .143 : .365) * k, a = -Math.PI / 2 + i * Math.PI / 5; return [Math.cos(a) * r, Math.sin(a) * r]; }); t.shape('#0f2c78', ...star(1.05).map(([a, b]) => [a + .012, b + .018])).shape('#ffffff', ...star(1));
+  },
+  watch(t) {
+    t.dot('#15191b', 0, 0, 1).shape('#2b3236', [-.42, -1], [.42, -1], [.42, 1], [-.42, 1]); for (const e of [-1, 1]) t.line('#5cf03a', .05, [e * .3, -1], [e * .3, 1]);
+    t.dot('#0b0e0f', 0, 0, .8).dot('#8b979e', 0, 0, .76).dot('#59646b', 0, 0, .67); for (let i = 0; i < 4; i++) { const a = Math.PI / 4 + i * Math.PI / 2; t.dot('#0b0e0f', Math.cos(a) * .715, Math.sin(a) * .715, .075).dot('#5cf03a', Math.cos(a) * .715, Math.sin(a) * .715, .05); }
+    t.dot('#0b0e0f', 0, 0, .6).dot('#5cf03a', 0, 0, .55).dot('#a4ff7c', 0, 0, .3); t.pair(e => t.shape('#0b0e0f', [e * .1, 0], [e * .36, -.43], [e * .78, 0, e * .36, .43])).ring('#0b0e0f', 0, 0, .575, .05).bow('rgba(255,255,255,.75)', .04, [-.3, -.4], [0, -.58], [.3, -.4]);
+  },
 };
 const BACK = {
+  shield: FRONT.shield, watch(t) { t.shape('#2b3236', [-.42, -1], [.42, -1], [.42, 1], [-.42, 1]); for (const e of [-1, 1]) t.line('#5cf03a', .05, [e * .3, -1], [e * .3, 1]); for (let i = -3; i < 4; i++) t.dot('#0b0e0f', 0, i * .24, .06); },
   mama(t) { t.dot(INK, 0, -.2, 1, .8); }, vadai: FRONT.vadai, doughnut: FRONT.doughnut, friedegg(t) { spots(t, '#e8b84a', 14, .06); }, coconut(t) { for (let i = 0; i < 60; i++) { const a = i * 2.4, d = (i % 10) * .1; t.line(i % 2 ? '#b98a55' : '#3a1f0c', .025, [Math.cos(a) * d, Math.sin(a) * d], [Math.cos(a) * d * 1.16 + .03, Math.sin(a) * d * 1.16 - .05]); } },
   pig(t) { t.bow('#d84f7e', .07, [-.1, .1], [.3, -.1], [.06, -.2]).bow('#d84f7e', .07, [.06, -.2], [-.2, -.16], [-.04, .02]); }, frog(t) { spots(t, '#2f8f2a', 9, .12); }, monster(t) { spots(t, '#7a1fd0', 11, .1); }, robot(t) { t.shape('#26323f', [-.4, -.4], [.4, -.4], [.4, .4], [-.4, .4]).text('#ffd034', '1%', .4, 0, .02); }, sleepy(t) { for (const [X, Y, r] of [[-.4, -.3, .2], [.3, .2, .26], [-.1, .6, .13], [.5, -.5, .1]]) t.dot('#9fb4dc', X, Y, r); }, laugh(t) { t.text(INK, 'ha ha', .42, 0, 0); }, cool(t) { t.line('#0b0b10', .06, [-1, -.2], [1, -.2]); }, panda(t) { t.dot(INK, 0, .5, .3, .24); },
 };

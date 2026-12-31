@@ -8,6 +8,7 @@ import { damp, dampAng, clamp, lerp, smooth } from './util.js';
 import { height, R } from './physics.js';
 import { makeFace } from './face.js';
 import { wearing } from './fancy.js';
+import { FORMS } from './fans.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const BONES = { root: [null, 0, 0, 0], pelvis: ['root', 0, 4, 0], spine: ['pelvis', 0, 4.6, 0], chest: ['spine', 0, 5.4, 0], head: ['chest', 0, 6.62, .03], 'arm*': ['chest', .8, 6.05, 0], 'fore*': ['arm*', .98, 4.72, 0], 'hand*': ['fore*', 1.04, 3.45, .06], 'leg*': ['pelvis', .36, 3.95, 0], 'shin*': ['leg*', .4, 2.1, .06], 'foot*': ['shin*', .4, .35, 0] };
 
@@ -20,37 +21,40 @@ let eyeMat; const std = (color, rough = .8, o = {}) => new THREE.MeshStandardMat
 
 function build(s, G) {
   G *= 1.2; // a little coarser than it could be: nobody sees it, and people are the heaviest thing in a fight
-  const S = s.skin, dark = shade(S, .78), lip = '#' + new THREE.Color(S).lerp(new THREE.Color('#a8322e'), .45).getHexString(), H = s.hairc || (s.grey ? '#d9d5cc' : '#17100d'), long = s.low === 'veshti' || s.low === 'long', skirt = s.low === 'skirt';
-  const part = (prims, o) => { const g = buildCreature({ size: 1, k: .1, cell: .076 * G, rough: .6, fur: .05, glow: '#5a2210', bones: BONES, prims, ...o }); let m; g.traverse(q => { if (q.isSkinnedMesh) m = q; }); return [g, m]; };
+  const S = s.skin, dark = shade(S, .78), lip = '#' + new THREE.Color(S).lerp(new THREE.Color('#a8322e'), .45).getHexString(), H = s.hairc || (s.grey ? '#d9d5cc' : '#17100d'), long = s.low === 'veshti' || s.low === 'long', skirt = s.low === 'skirt', form = FORMS[s.form] || {};
+  // suits: `arm`, `leg`, `shoe`, `hand`, `neck` have their own colour; `arms` makes the arms thicker; `flat`: a mask without nose, lips and ears
+  const A = s.arm || S, W = s.leg || (long && s.shoe) || S, N = s.neck || S, K = s.arms || 1;
+  const part = (prims, o) => { const g = buildCreature({ size: 1, k: .1, cell: .076 * G, rough: .6, fur: .05, glow: '#5a2210', crisp: !!s.form, bones: BONES, prims, ...o }); let m; g.traverse(q => { if (q.isSkinnedMesh) m = q; }); return [g, m]; };
   const [g, skin] = part([
-    cap('chest', [0, 6.1, -.02], [0, 6.5, 0], .25, .22, S), cap('head', [0, 6.5, 0], [0, 6.95, .04], .22, .24, S),
-    cap('arm*', [.88, 5.5, 0], [.98, 4.72, 0], .185, .155, S), cap('fore*', [.98, 4.72, 0], [1.0, 4.3, .02], .16, .165, S), cap('fore*', [1.0, 4.3, .02], [1.04, 3.42, .06], .165, .112, S),
-    cap('leg*', [.39, 2.85, .03], [.4, 2.1, .06], .25, .205, S), ell('shin*', [.4, 2.08, .14], [.17, .19, .15], S), cap('shin*', [.4, 2.05, .04], [.4, 1.2, -.04], .2, .185, S), cap('shin*', [.4, 1.25, -.04], [.4, .35, 0], .175, .125, S),
-    ell('foot*', [.4, .2, -.08], [.15, .17, .17], S), cap('foot*', [.4, .2, .05], [.42, .12, .5], .15, .125, S), ...[-.13, -.045, .035, .105].map((x, i) => ell('foot*', [.44 + x, .09, .64 - i * .035], [.052, .06, .095], S)),
+    cap('chest', [0, 6.1, -.02], [0, 6.5, 0], .25, .22, N), cap('head', [0, 6.5, 0], [0, 6.95, .04], .22, .24, N), ...(form.skin?.(S) || []),
+    cap('arm*', [.88, 5.5, 0], [.98, 4.72, 0], .185 * K, .155 * K, A), cap('fore*', [.98, 4.72, 0], [1.0, 4.3, .02], .16 * K, .165 * K, A), cap('fore*', [1.0, 4.3, .02], [1.04, 3.42, .06], .165 * K, .112 * Math.sqrt(K), A),
+    cap('leg*', [.39, 2.85, .03], [.4, 2.1, .06], .25, .205, W), ell('shin*', [.4, 2.08, .14], [.17, .19, .15], W), cap('shin*', [.4, 2.05, .04], [.4, 1.2, -.04], .2, .185, W), cap('shin*', [.4, 1.25, -.04], [.4, .35, 0], .175, .125, W),
+    ...(s.shoe ? [ell('foot*', [.4, .2, -.08], [.2, .2, .2], s.shoe), cap('foot*', [.4, .2, .05], [.42, .16, .54], .19, .17, s.shoe), ell('foot*', [.42, .05, .24], [.22, .06, .5], s.sole || s.shoe), cap('shin*', [.4, .72, 0], [.4, .35, 0], .17, .16, s.sock || s.shoe)] : [ell('foot*', [.4, .2, -.08], [.15, .17, .17], s.foot || S), cap('foot*', [.4, .2, .05], [.42, .12, .5], .15, .125, s.foot || S), ...[-.13, -.045, .035, .105].map((x, i) => ell('foot*', [.44 + x, .09, .64 - i * .035], [.052, .06, .095], s.foot || S))]),
   ]);
   const skel = skin.skeleton, B = Object.fromEntries(skel.bones.map(b => [b.name, b])), join = ([, m]) => { m.bind(skel, m.bindMatrix); g.add(m); return m; };
   // a mask with a web: threads that run from the nose around the head, and rings between them that hang a little
   const web = s.web ? '{ float wx=vBind.x, wy=vBind.y-7.25, wz=vBind.z-.05, wr=length(vec2(wx,wy)), wa=atan(wx,wy)*1.9099, wt=atan(wr,wz)*3.1+.22*abs(sin(wa*3.1416)); float wl=min(abs(fract(wa+.5)-.5)*.5236*max(wr,.05),abs(fract(wt)-.5)*.2); diffuseColor.rgb*=1.-.94*(1.-smoothstep(.012,.024,wl)); }' : '';
   // head: skull, jaw, cheeks, nose, lips and ears
   const skull = join(part([
-    ell('head', [0, 7.38, .02], [.6, .68, .64], S), ell('head', [0, 7.0, .2], [.4, .36, .4], S), ell('head|', [.25, 7.1, .4], [.2, .18, .17], S), cap('head', [0, 7.4, .62], [0, 7.18, .74], .055, .085, S), ell('head|', [.075, 7.14, .67], [.068, .055, .075], S),
-    ell('head|', [.6, 7.27, -.02], [.075, .17, .12], S), ell('head|', [.625, 7.27, .01], [.045, .1, .07], dark), ell('head', [0, 6.94, .585], [.12, .034, .055], shade(lip, .85)), ell('head', [0, 6.885, .575], [.11, .042, .055], lip), cap('head|', [.09, 6.915, .575], [.215, 6.985, .5], .032, .022, lip), ell('head', [0, 6.74, .46], [.15, .11, .12], S), ell('head|', [.24, 7.52, .52], [.17, .05, .07], S),
-    ...(web ? [cap('head', [0, 7.5, -.02], [0, 8.24, -.26], .66, .52, S)] : []),
+    ell('head', [0, 7.38, .02], [.6, .68, .64], S), ell('head', [0, 7.0, .2], [.4, .36, .4], S), ell('head|', [.25, 7.1, .4], [.2, .18, .17], S), ...(s.flat ? [ell('head', [0, 7.24, .3], [.4, .3, .34], S)] : [cap('head', [0, 7.4, .62], [0, 7.18, .74], .055, .085, S), ell('head|', [.075, 7.14, .67], [.068, .055, .075], S),
+    ell('head|', [.6, 7.27, -.02], [.075, .17, .12], S), ell('head|', [.625, 7.27, .01], [.045, .1, .07], dark), ell('head', [0, 6.94, .585], [.12, .034, .055], shade(lip, .85)), ell('head', [0, 6.885, .575], [.11, .042, .055], lip), cap('head|', [.09, 6.915, .575], [.215, 6.985, .5], .032, .022, lip)]), ell('head', [0, 6.74, .46], [.15, .11, .12], S), ell('head|', [.24, 7.52, .52], [.17, .05, .07], S),
+    ...(form.skull?.(S) || []), ...(web ? [cap('head', [0, 7.5, -.02], [0, 8.24, -.26], .66, .52, S)] : []),
   ], { cell: .05 * Math.min(G, 1.3), k: web ? .12 : .05, ...(web ? { glsl: web } : {}) }));
   // shirt or blouse
   // patterns and borders are painted per pixel, so they stay sharp
   const rgb = c => { const q = new THREE.Color(c); return `vec3(${[q.r, q.g, q.b].map(n => n.toFixed(4)).join(',')})`; }, on = (c, test) => `diffuseColor.rgb=mix(diffuseColor.rgb,${rgb(c)},${test});`, top = s.shirt, prims = [
     ell('chest', [0, 5.62, 0], [.74, .66, .44], top), ell('spine', [0, 4.85, .02], [.6, .72, .42], top), cap('chest|', [.15, 6.12, -.02], [.72, 6.03, 0], .3, .25, top), cap('chest|', [.12, 6.34, -.05], [.5, 6.12, -.03], .16, .17, top), cap('arm*', [.76, 6.02, 0], [.9, 5.3, 0], .27, .262, top), ell('pelvis', [0, 4.28, 0], [.63, .34, .44], top)];
   if (s.belly) prims.push(ell('spine', [0, 4.78, .2], [.72, .66, .56], top), ell('pelvis', [0, 4.35, .1], [.7, .34, .5], top));
-  const pat = (s.print === 'stripe' ? on(s.print2, 'smoothstep(.36,.4,abs(fract(vBind.y*2.6)-.5))') : s.print === 'check' ? on(s.print2, '.75*max(smoothstep(.36,.4,abs(fract(vBind.y*2.7)-.5)),smoothstep(.36,.4,abs(fract(vBind.x*2.7)-.5)))') : '') + (s.web ? on(s.web, 'step(.72-.22*(1.-smoothstep(5.2,5.9,vBind.y)),abs(vBind.x))') : s.trim ? on(s.trim, 'max(max(step(vBind.y,4.12),step(.74,abs(vBind.x))*step(vBind.y,5.3)),step(6.3,vBind.y))') : on(shade(top, .6), 'step(abs(abs(vBind.x)-.05),.012)*step(0.,vBind.z)') + on('#f4efe2', 'step(length(vec2(vBind.x,fract(vBind.y*2.2)-.5)/vec2(1.,2.2)),.032)*step(0.,vBind.z)'));
+  if (form.shirt) prims.push(...form.shirt(top, S));
+  const edging = s.edge || s.trim, pat = (s.print === 'stripe' ? on(s.print2, 'smoothstep(.36,.4,abs(fract(vBind.y*2.6)-.5))') : s.print === 'check' ? on(s.print2, '.75*max(smoothstep(.36,.4,abs(fract(vBind.y*2.7)-.5)),smoothstep(.36,.4,abs(fract(vBind.x*2.7)-.5)))') : '') + (s.web ? on(s.web, 'step(.72-.22*(1.-smoothstep(5.2,5.9,vBind.y)),abs(vBind.x))') : edging ? on(edging, 'max(max(step(vBind.y,4.12),step(.74,abs(vBind.x))*step(vBind.y,5.3)),step(6.3,vBind.y))') : on(shade(top, .6), 'step(abs(abs(vBind.x)-.05),.012)*step(0.,vBind.z)') + on('#f4efe2', 'step(length(vec2(vBind.x,fract(vBind.y*2.2)-.5)/vec2(1.,2.2)),.032)*step(0.,vBind.z)'));
   join(part(prims, { cell: .07 * G, k: .09, rough: .88, fur: .09, glsl: pat }));
   // shorts, skirt or veshti
   const L = s.legs, edge = long ? 1.02 : skirt ? 2.32 : 2.66; join(part([
-    ell('pelvis', [0, 3.98, 0], [.66, .44, .48], L), cap('leg*', [.33, 3.9, 0], [.38, long || skirt ? 2.35 : 2.8, .03], .385, skirt ? .43 : long ? .37 : .36, L), ...(long ? [cap('shin*', [.38, 2.2, .04], [.38, .95, 0], .36, .32, L)] : []), ...(skirt ? [cap('leg*', [.1, 3.5, .02], [.12, 2.45, .05], .36, .41, L)] : []),
-  ], { cell: .075 * G, k: .1, rough: .9, fur: .1, glsl: on(s.trim || shade(L, .7), `step(vBind.y,vec3(${edge.toFixed(4)},0.0000,0.0000).x)`) + (long ? on(s.trim, 'step(abs(abs(vBind.x)-.69),.05)') : '') }));
+    ell('pelvis', [0, 3.98, 0], [.66, .44, .48], L), cap('leg*', [.33, 3.9, 0], [.38, long || skirt ? 2.35 : 2.8, .03], .385, skirt ? .43 : long ? .37 : .36, L), ...(long ? [cap('shin*', [.38, 2.2, .04], [.38, .95, 0], .36, .32, L)] : []), ...(skirt ? [cap('leg*', [.1, 3.5, .02], [.12, 2.45, .05], .36, .41, L)] : []), ...(form.legs?.(L) || []),
+  ], { cell: .075 * G, k: .1, crisp: !!s.form, rough: .9, fur: .1, glsl: on(s.trim || shade(L, .7), `step(vBind.y,vec3(${edge.toFixed(4)},0.0000,0.0000).x)`) + (long ? on(s.trim, 'step(abs(abs(vBind.x)-.69),.05)') : '') }));
   // hair
   const hair = []; const q = (...a) => hair.push(...a);
-  if (s.hair !== 'bald') q(ell('head', [0, 7.64, -.07], [.645, .5, .66], H), ell('head', [0, 7.36, -.22], [.61, .56, .5], H), ell('head|', [.55, 7.5, .1], [.09, .24, .2], H)); else q(ell('head', [0, 7.22, -.34], [.6, .3, .36], H), ell('head|', [.55, 7.32, -.02], [.1, .2, .2], H));
+  if (form.hair) q(...form.hair(H)); else if (s.hair !== 'bald') q(ell('head', [0, 7.64, -.07], [.645, .5, .66], H), ell('head', [0, 7.36, -.22], [.61, .56, .5], H), ell('head|', [.55, 7.5, .1], [.09, .24, .2], H)); else q(ell('head', [0, 7.22, -.34], [.6, .3, .36], H), ell('head|', [.55, 7.32, -.02], [.1, .2, .2], H));
   if (s.hair === 'short') q(cap('head', [-.35, 7.88, .4], [.3, 7.92, .42], .13, .15, H)); if (s.hair === 'side') q(cap('head', [.3, 7.92, .38], [-.38, 7.76, .46], .17, .11, H), ell('head', [.1, 8.02, .1], [.5, .2, .46], H));
   if (s.hair === 'curly') for (let i = 0; i < 26; i++) { const a = i * 2.4, u = i / 26, r = Math.sqrt(1 - u * u * .8); q(ell('head', [Math.cos(a) * .58 * r, 7.6 + u * .5, Math.sin(a) * .56 * r - .06], [.17, .16, .17], H)); }
   if (s.hair === 'bob') q(ell('head|', [.52, 7.1, -.1], [.17, .5, .32], H), ell('head', [0, 7.05, -.38], [.5, .46, .28], H), cap('head', [-.36, 7.76, .46], [.36, 7.76, .46], .12, .12, H)); if (s.hair === 'long') q(ell('head|', [.5, 7.1, -.12], [.15, .5, .28], H), cap('head', [0, 7.1, -.42], [0, 6.1, -.5], .42, .3, H), cap('head|', [.05, 7.9, .36], [.42, 7.66, .36], .12, .1, H));
@@ -62,15 +66,15 @@ function build(s, G) {
   if (s.hair === 'puffs') q(ell('head|', [.54, 8.08, -.1], [.3, .29, .29], H), ell('head|', [.42, 7.94, -.08], [.16, .16, .16], s.trim), cap('head|', [.04, 7.92, .34], [.44, 7.64, .34], .12, .1, H));
   if (s.hair === 'turban') { for (let i = 0; i < 4; i++) q(ell('head', [0, 7.76 + i * .13, -.03 - i * .02], [[.74, .75, .66, .46][i], .17, [.75, .75, .66, .46][i]], i % 2 ? shade(s.capc, .82) : s.capc)); q(ell('head', [.12, 8.0, .6], [.16, .2, .12], s.capc)); }
   if (s.hair === 'bun') q(ell('head', [0, 7.5, -.78], [.28, .27, .24], H), cap('head|', [.04, 7.92, .34], [.44, 7.64, .34], .12, .1, H));
-  join(part(hair, { cell: .062 * G, k: .05, rough: .5, fur: web ? .05 : .55, ...(web ? { glsl: web } : {}) }));
+  if (hair.length) join(part(hair, { cell: .062 * G, k: .05, rough: .5, fur: web || s.sleek ? .05 : .55, ...(web ? { glsl: web } : {}) }));
   // rigid details
   const put = (bone, m, x, y, z) => { const b = BONES[bone.replace(/[LR]$/, '*')], sx = /R$/.test(bone) ? -1 : 1; m.position.set(x - b[1] * sx, y - b[2], z - b[3]); m.castShadow = m.geometry.type === 'SphereGeometry' && m.geometry.parameters.radius > .5; B[bone].add(m); return m; }; // of the small things only a cap throws a shadow
-  const smat = skinMaterial(S), hm = std(H, .6), eyes = [], lids = [], brows = [], dark2 = []; let smile;
+  const smat = skinMaterial(s.hand || S), X = s.ex || .235, hm = std(H, .6), eyes = [], lids = [], brows = [], dark2 = []; let smile;
   eyeMat ||= new THREE.MeshStandardMaterial({ map: eyeTexture(), roughness: .12 }); const eyeG = put.eye ||= new THREE.SphereGeometry(.135, 24, 16), lidG = new THREE.SphereGeometry(.15, 20, 8, 0, Math.PI * 2, 0, Math.PI * .5), lidM = std(shade(S, .9), .6);
   for (const e of [-1, 1]) {
-    const o = put('head', new THREE.Mesh(eyeG, eyeMat), e * .235, 7.36, .52); o.castShadow = false; eyes.push(o); const l = put('head', new THREE.Mesh(lidG, lidM), e * .235, 7.36, .52); l.castShadow = false; lids.push(l);
+    const o = put('head', new THREE.Mesh(eyeG, eyeMat), e * X, 7.36, .52); o.castShadow = false; eyes.push(o); const l = put('head', new THREE.Mesh(lidG, lidM), e * X, 7.36, .52); l.castShadow = false; lids.push(l);
     const line = new THREE.Mesh(new THREE.TorusGeometry(.151, .013, 6, 20, Math.PI).rotateX(-Math.PI / 2).rotateY(Math.PI), std('#120806', .6)); line.scale.setScalar(1); l.add(line);
-    const br = new THREE.Mesh(new THREE.CapsuleGeometry(.032, .22, 4, 8), hm); br.rotation.z = Math.PI / 2 + e * .1; br.rotation.y = e * .35; put('head', br, e * .25, 7.6, .6); brows.push([br, e, br.position.y]);
+    const br = new THREE.Mesh(new THREE.CapsuleGeometry(.032, .22, 4, 8), hm); br.rotation.z = Math.PI / 2 + e * .1; br.rotation.y = e * .35; br.scale.set(s.brow || 1, 1, s.brow || 1); put('head', br, e * (X + .015), 7.6, .6); br.visible = s.brow !== 0; brows.push([br, e, br.position.y]);
     if (s.specs) put('head', new THREE.Mesh(new THREE.TorusGeometry(.2, .018, 8, 28), std('#2a2420', .3)), e * .235, 7.35, .72);
   }
   if (s.specs) { const b = new THREE.Mesh(new THREE.CylinderGeometry(.016, .016, .1, 6), std('#2a2420', .3)); b.rotation.z = Math.PI / 2; put('head', b, 0, 7.38, .74); }
@@ -78,12 +82,12 @@ function build(s, G) {
   if (s.beard) for (let i = -3; i < 4; i++) { const m = new THREE.Mesh(new THREE.CapsuleGeometry(.1, .2 - Math.abs(i) * .02, 4, 8), hm); put('head', m, i * .115, 6.68 + i * i * .035, .5 - i * i * .025); }
   if (s.tash) for (const e of [-1, 1]) { const m = new THREE.Mesh(new THREE.CapsuleGeometry(.045, .17, 4, 8), hm); m.rotation.z = Math.PI / 2 - e * .3; put('head', m, e * .11, 7.03, .655); }
   { const C = new THREE.CatmullRomCurve3([[-.225, 7.02, .555], [-.13, 6.935, .615], [0, 6.905, .642], [.13, 6.935, .615], [.225, 7.02, .555]].map(p => new THREE.Vector3(...p))); const m = new THREE.Mesh(put.smile ||= new THREE.TubeGeometry(C, 20, .017, 6).translate(0, -7, 0), std('#4a130f', .7)); put('head', m, 0, 7, 0); m.castShadow = false; smile = m; }
-  if (s.girl) put('head', new THREE.Mesh(new THREE.SphereGeometry(.036, 10, 8), std('#b3101c', .5)), 0, 7.57, .635); if (s.flower) for (let i = 0; i < 9; i++) { const a = i / 8 * Math.PI; put('head', new THREE.Mesh(new THREE.SphereGeometry(.085, 8, 6), std('#fffdf4', .7)), Math.cos(a) * .34, 7.5 + Math.sin(a) * .3, -.72); }
+  if (s.girl && s.dot !== false) put('head', new THREE.Mesh(new THREE.SphereGeometry(.036, 10, 8), std('#b3101c', .5)), 0, 7.57, .635); if (s.flower) for (let i = 0; i < 9; i++) { const a = i / 8 * Math.PI; put('head', new THREE.Mesh(new THREE.SphereGeometry(.085, 8, 6), std('#fffdf4', .7)), Math.cos(a) * .34, 7.5 + Math.sin(a) * .3, -.72); }
   if (s.hair === 'cap') { const m = std(s.capc, .85), dome = new THREE.Mesh(new THREE.SphereGeometry(.7, 24, 12, 0, 6.3, 0, 1.45), m); dome.scale.set(.98, .84, 1.02); put('head', dome, 0, 7.6, -.03); const peak = new THREE.Mesh(new THREE.CylinderGeometry(.46, .46, .05, 24, 1, false, -Math.PI / 2, Math.PI), m); peak.scale.z = 1.05; peak.rotation.x = .14; put('head', peak, 0, 7.66, .48); }
   if (s.band) { const b = new THREE.Mesh(new THREE.TorusGeometry(.635, .055, 8, 32), std(s.band)); b.rotation.x = Math.PI / 2 - .12; put('head', b, 0, 7.72, -.02); }
   wearing(s, BONES, B);
   const hands = {}; for (const [n, m] of [['L', -1], ['R', 1]]) { const h = hands[n] = {}; for (const p of n === 'R' ? ['rest', 'bow', 'drawn', 'sprung', 'fist'] : ['rest', 'pinch', 'let', 'fist']) { const o = smallHand(p, smat); o.scale.set(m, 1, 1); o.visible = p === 'rest'; if (m < 0) { o.material = smat.clone(); o.material.onBeforeCompile = smat.onBeforeCompile; o.material.customProgramCacheKey = smat.customProgramCacheKey; } B['hand' + n].add(o); h[p] = o; } }
-  g.traverse(o => { if (o.isSkinnedMesh) { o.frustumCulled = false; } }); const mien = makeFace({ put, S, skull, lidM, eyes, lids, brows, smile, shades: dark2 });
+  g.traverse(o => { if (o.isSkinnedMesh) { o.frustumCulled = false; } }); const mien = makeFace({ put, S, skull, lidM, eyes, lids, brows, smile, shades: dark2, eye: s.eye, tint: s.tint });
   return { g, B, hands, eyes, lids, mien };
 }
 

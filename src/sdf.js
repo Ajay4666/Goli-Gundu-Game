@@ -88,8 +88,8 @@ export function buildCreature(spec) {
   for (let i = 0; i < nv; i++) {
     const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2], e = h * .6, near = partsAt(x, y, z), parts = near.list;
     let gx = eval_(near, x + e, y, z) - eval_(near, x - e, y, z), gy = eval_(near, x, y + e, z) - eval_(near, x, y - e, z), gz = eval_(near, x, y, z + e) - eval_(near, x, y, z - e); const gl = Math.hypot(gx, gy, gz) || 1; gx /= gl; gy /= gl; gz /= gl;
-    nor[i * 3] = gx; nor[i * 3 + 1] = gy; nor[i * 3 + 2] = gz; W.fill(0); let tw = 0, r = 0, g = 0, b = 0, gw = 0;
-    for (let n = 0; n < parts.length; n++) { const p = parts[n], d = one(near, n * 11, x, y, z), w = Math.exp(-Math.max(d + h, 0) / (h * .55)); r += p.c.r * w; g += p.c.g * w; b += p.c.b * w; gw += p.glow * w; tw += w; W[p.at] += Math.exp(-Math.max(d + h, 0) / (k * .45 + h)); }
+    nor[i * 3] = gx; nor[i * 3 + 1] = gy; nor[i * 3 + 2] = gz; W.fill(0); let tw = 0, r = 0, g = 0, b = 0, gw = 0, best = 1e9; if (spec.crisp) for (let n = 0; n < parts.length; n++) best = Math.min(best, one(near, n * 11, x, y, z)); // `crisp`: a vertex has the colour of the nearest part, for clothes of several colours
+    for (let n = 0; n < parts.length; n++) { const p = parts[n], d = one(near, n * 11, x, y, z), w = spec.crisp ? Math.exp((best - d) / (h * .12)) : Math.exp(-Math.max(d + h, 0) / (h * .55)); r += p.c.r * w; g += p.c.g * w; b += p.c.b * w; gw += p.glow * w; tw += w; W[p.at] += Math.exp(-Math.max(d + h, 0) / (k * .45 + h)); }
     c.setRGB(r / tw, g / tw, b / tw); if (spec.paint) spec.paint(c, x, y, z, gx, gy, gz);
     const m = 1 + noise(x * 9 / spec.size + 40, (y + z) * 9 / spec.size + 40) * .14; col[i * 3] = c.r * m; col[i * 3 + 1] = c.g * m; col[i * 3 + 2] = c.b * m; glow[i] = gw / tw;
     let s = 0; for (let n = 0; n < 4; n++) { let j = 0; for (let q = 1; q < W.length; q++) if (W[q] > W[j]) j = q; T[n] = W[j]; si[i * 4 + n] = j; s += W[j]; W[j] = 0; } s ||= 1; for (let n = 0; n < 4; n++) sw[i * 4 + n] = T[n] / s;

@@ -21,14 +21,14 @@ function eyes(veins, dot) {
   const R = dot ? 13 : 24, g = x.createRadialGradient(cx, cy, 3, cx, cy, R); g.addColorStop(0, '#5a3216'); g.addColorStop(.75, '#3a1d0b'); g.addColorStop(1, '#170a04'); x.fillStyle = g; x.beginPath(); x.arc(cx, cy, R, 0, 7); x.fill(); x.fillStyle = '#050202'; x.beginPath(); x.arc(cx, cy, R * .5, 0, 7); x.fill(); x.fillStyle = '#fff'; x.beginPath(); x.arc(cx - R * .33, cy - R * .4, R * .22, 0, 7); x.fill();
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
-export function makeFace({ put, S, skull, lidM, eyes: E, lids, brows, smile, shades = [], tash }) {
+export function makeFace({ put, S, skull, lidM, eyes: E, lids, brows, smile, shades = [], eye = 1, tint = '#ffffff' }) {
   shared ||= { map: [[eyes(0, 0), eyes(0, 1)], [eyes(1, 0), eyes(1, 1)]], ball: new THREE.SphereGeometry(1, 16, 12), dark: std('#3a0c0c', .8), pink: std('#e2606a', .5), white: std('#fffaf0', .35), gap: std('#5a2a22', .8), steam: new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .5, depthWrite: false }) };
   if (!shared.gaps) shared.gaps = mergeGeometries([-.72, -.36, 0, .36, .72].map(x => new THREE.BoxGeometry(.04, 1.25 - Math.abs(x) * .65, .12).translate(x, 0, Math.sqrt(1 - x * x * .98) * .93)).concat([-.5, 0, .5].map(x => new THREE.BoxGeometry(.52, .09, .1).rotateY(x * .95).translate(x, 0, Math.sqrt(1 - x * x) * .97))));
   const mat = new THREE.MeshStandardMaterial({ map: shared.map[0][0], roughness: .12 }), add = (g, m, x, y, z) => { const o = put('head', new THREE.Mesh(g, m), x, y, z); o.castShadow = false; o.visible = false; return o; }; for (const o of E) o.material = mat;
   const mouth = add(shared.ball, shared.dark, 0, 6.9, .57), tongue = add(shared.ball, shared.pink, 0, 6.85, .62), row = add(shared.ball, shared.white, 0, 6.92, .565), top = add(shared.ball, shared.white, 0, 6.98, .6), gaps = new THREE.Mesh(shared.gaps, shared.gap); row.add(gaps);
   const puffs = [-1, 1].flatMap(e => [0, .33, .66].map(o => [add(shared.ball, shared.steam, e * .7, 7.3, 0), e, o]));
   const f = { ...Z }, base = { ...lids[0].position }, my = smile.position.y, homes = shades.map(o => o.position.y); let hurt = 0, h = 0, mood = 'calm', left = 0, idle = 'calm', next = 0, seed = Math.random() * 9, still = false;
-  const drawn = v => new THREE.Color(S).multiplyScalar(.9).lerp(new THREE.Color('#d01808'), v * .8);
+  const white = new THREE.Color(tint), drawn = v => new THREE.Color(S).multiplyScalar(.9).lerp(new THREE.Color('#d01808'), v * .8);
   return {
     /** 0: the marble is whole, 1: it is about to break. */
     rage(v) { hurt = clamp(v); }, /** A feeling for some seconds. */ mood(name, secs = 2) { if (MOODS[name]) { mood = name; left = secs; } }, get now() { return left > 0 ? mood : idle; }, hold(name) { still = !!name; idle = name || idle; },
@@ -38,8 +38,8 @@ export function makeFace({ put, S, skull, lidM, eyes: E, lids, brows, smile, sha
       const t = MOODS[left > 0 ? mood : idle], k = 1 - Math.exp(-13 * dt); for (const n of KEYS) f[n] += ((t[n] ?? Z[n]) - f[n]) * k;
       const red = smooth(.12, .95, h) * (1 - f.pale * .5), pulse = 1 + Math.sin(time * 9 + seed) * .035 * smooth(.6, 1, h), size = (1 + h * .52 + f.eye) * pulse, blood = smooth(.3, .8, h);
       skull.material.color.setRGB(lerp(1 + red * 1.5, .82, f.pale * .5), lerp(1 - red * .62, .96, f.pale * .5), lerp(1 - red * .7, 1.12, f.pale * .5)); lidM.color.copy(drawn(red));
-      mat.map = shared.map[h > .42 ? 1 : 0][f.dot > .5 ? 1 : 0]; mat.color.setRGB(1, 1 - blood * .28, 1 - blood * .32);
-      E.forEach((o, i) => { const q = Math.min(1.68, size + (i ? 1 : -1) * f.odd * .5), z = zOf(.52 - (q - 1) * .06); o.scale.setScalar(q); o.position.z += (z - o.position.z); const l = lids[i]; l.scale.setScalar(q); if (f.lid > .02) l.rotation.x = Math.max(l.rotation.x, lerp(-.72, .55, f.lid)); else if (l.rotation.x < 0) l.rotation.x += f.lid * .5; });
+      mat.map = shared.map[h > .42 ? 1 : 0][f.dot > .5 ? 1 : 0]; mat.color.setRGB(white.r, white.g * (1 - blood * .28), white.b * (1 - blood * .32));
+      E.forEach((o, i) => { const q = Math.min(1.68, size + (i ? 1 : -1) * f.odd * .5) * eye, z = zOf(.52 - (q - 1) * .06); o.scale.setScalar(q); o.position.z += (z - o.position.z); const l = lids[i]; l.scale.setScalar(q); if (f.lid > .02) l.rotation.x = Math.max(l.rotation.x, lerp(-.72, .55, f.lid)); else if (l.rotation.x < 0) l.rotation.x += f.lid * .5; });
       if (f.dot > .3 || f.shake > .3) for (const o of E) o.rotation.y += Math.sin(time * 31) * .05 * f.shake;
       for (const [b, e, y] of brows) { const w = f.brow + h * .25 * (f.brow > -.1 ? 1 : 0); b.rotation.z = Math.PI / 2 + e * (.1 + w * .55); const dy = Math.min(.085, (w > 0 ? -w * .05 : 0) + Math.min(.1, f.up + (size - 1) * .1) + Math.max(0, w) * (size - 1) * .24 + (e > 0 ? f.one * .07 : -f.one * .02)); b.position.y = y + dy; /* the forehead leans back: a brow that rises goes back with it */ b.position.z = zOf(.585 + (size - 1) * .1 - Math.max(0, dy) * .75); }
       const o1 = smooth(.08, .5, f.open), th = smooth(.3, .7, f.teeth) * (1 - o1), jit = Math.sin(time * 37 + seed) * .006 * f.shake; smile.visible = o1 < .5 && th < .5; smile.scale.set(f.wide, f.curl, 1); smile.position.y = my - (1 - f.curl) * .034; smile.rotation.z = f.one * .12 + jit * 2;
