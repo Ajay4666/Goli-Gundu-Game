@@ -1,6 +1,6 @@
 # Goli Gundu (கோலி குண்டு)
 
-A 3D game of village marbles for the browser. Play against the computer, or online with friends in a room. Choose from 62 characters: 20 boys and 20 girls, all dressed up (a robot, a king, a traffic light, a girl caught by a fish and others), and 22 fan-made joke heroes, 58 marbles (18 of them painted: faces, food, a star shield and an alien watch) and five places: the village, the beach, the tea stall, the school and a clearing in the Amazon forest. Play alone against everybody, or in two teams: 2 v 2, 3 v 3, 4 v 4, 5 v 5, or 10 v 10 in a room.
+A 3D game of village marbles for the browser. Play against the computer, or online with friends in a room. Choose from 62 characters: 20 boys and 20 girls, all dressed up (a robot, a king, a traffic light, a girl caught by a fish and others), and 22 fan-made joke heroes, 88 marbles (48 of them painted: faces, food and hero signs) and five places: the village, the beach, the tea stall, the school and a clearing in the Amazon forest. Play alone against everybody, or in two teams: 2 v 2, 3 v 3, 4 v 4, 5 v 5, or 10 v 10 in a room.
 
 ## Play
 
@@ -87,7 +87,7 @@ Run `npm install` once, then `npm run build` after each change.
 | `src/shatter.js` | A marble breaking into pieces of glass |
 | `src/ai.js` | How well the computer plays (`SKILL`) |
 | `src/marble.js` | Marble designs (`LOOKS`) and their names. `src/marbles.webp` holds their pictures in the same order. |
-| `src/jokes.js` | The painted marbles: faces and food. |
+| `src/jokes.js`, `src/heroes.js` | The painted marbles: faces and food; hero signs and masks. |
 | `src/people.js` | The 62 characters: names, a funny line, clothes, hair, and what they wear (`wear`). `src/portraits.webp` holds their pictures in the same order. |
 | `src/fancy.js`, `src/costumes.js` | Crowns, helmets, capes, the duck and the other things people wear |
 | `src/fans.js` | The fan-made heroes: how their bodies differ (`FORMS`, asked for by `form` in people.js) and what they wear |

@@ -1,7 +1,7 @@
 // Glass marbles. One sphere each; the shader bends the view ray into the glass and walks through the coloured swirl.
 import * as THREE from 'three';
 import { R } from './physics.js';
-import { joke } from './jokes.js';
+import { joke } from './jokes.js'; import { HEROES } from './heroes.js';
 import { AIR } from './wind.js';
 export const SUN = new THREE.Vector3(-.78, .62, -.3).normalize();
 /** The way of the sun: 0 where a match begins, low on the left; .5 high in front; 1 low on the right. Every picture uses this same SUN. */
@@ -38,10 +38,11 @@ export const LOOKS = [
   [19, '#5fbf3f', '#12400e', '#ffffff', 'frog'],
   [19, '#c8102a', '#1d49b0', '#ffffff', 'shield'],
   [19, '#15191b', '#5cf03a', '#ffffff', 'watch'],
+  ...HEROES.map(([, k, a, b]) => [19, a, b, '#ffffff', k]),
 ];
 export const NAMES = ['Fire Cat', 'Blue Cat', 'Soda Glass', 'Parrot', 'Candy Cane', 'Orange Bar', 'Goli Soda', 'School Bus', 'Grape Twist', 'Mint Cream', 'Night Rider', 'Honey Drop', 'Ladybird', 'Sea Lemon', 'Pink Milk', 'Blue Polka', 'Rose Milk', 'Bubble Gum', 'Bee Sting', 'Cheetah', 'Lime Jet', 'Jamun', 'Zebra', 'Mango Leaf',
   'Galaxy', 'Rainbow', 'Beach Ball', 'Spooky Eye', 'Happy Face', 'Hot Lava', 'Watermelon', 'Pure Gold', 'Football', 'Aurora', 'Mela Ball', 'Cat Eye', 'Blushing Face', 'Ice Crack', 'Cotton Candy', 'Silver Star',
-  'Laughing Laddu', 'Angry Chilli', 'Sleepy Moon', 'Meesai Mama', 'Cool Kathirikai', 'One-Eye Ogre', 'Crazy Eyes', 'Medu Vadai', 'Half Boil', 'Doughnut', 'Piggy', 'Panda', 'Smiling Skull', 'Shocked Coconut', 'Tin Robot', 'Fly Eater', 'Star Shield', 'Alien Watch'];
+  'Laughing Laddu', 'Angry Chilli', 'Sleepy Moon', 'Meesai Mama', 'Cool Kathirikai', 'One-Eye Ogre', 'Crazy Eyes', 'Medu Vadai', 'Half Boil', 'Doughnut', 'Piggy', 'Panda', 'Smiling Skull', 'Shocked Coconut', 'Tin Robot', 'Fly Eater', 'Star Shield', 'Alien Watch', ...HEROES.map(h => h[0])];
 export function marble([kind, a, b, tint, name]) {
   const solid = kind % 2 === 1;
   const m = new THREE.ShaderMaterial({
