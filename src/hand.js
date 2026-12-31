@@ -2,6 +2,7 @@
 // and the small hands of the other players. A right hand: wrist at 0, fingers along +z, palm down, thumb at +x.
 import * as THREE from 'three';
 import { buildCreature, furMaterial, cap, ell } from './sdf.js';
+import { ahead } from './ahead.js';
 import { lerp } from './util.js';
 const mix = (a, b, t) => '#' + new THREE.Color(a).lerp(new THREE.Color(b), t).getHexString();
 //           knuckle           lengths of the three bones   thickness  sideways
@@ -54,21 +55,25 @@ function flesh(pose, S, rig) {
   return { out, joints };
 }
 const cache = {};
+const smallShape = pose => buildCreature({ size: 1, cell: .044, k: .035, bones: { root: [null, 0, 0, 0] }, prims: flesh(pose, '#ffffff').out });
+/** Lists the small hands that are not there yet, see ahead(). */
+export const smallHands = () => { for (const p of ['rest', 'pinch', 'let', 'fist', 'bow', 'drawn', 'sprung']) if (!cache[p]) smallShape(p); };
 /** A small hand for a player on the court. The shape is shared; the material gives the skin colour. */
 export function smallHand(pose, material) {
-  cache[pose] ||= (() => { const g = buildCreature({ size: 1, cell: .044, k: .035, bones: { root: [null, 0, 0, 0] }, prims: flesh(pose, '#ffffff').out }); let m; g.traverse(o => { if (o.isMesh) m = o.geometry; }); m.deleteAttribute('skinIndex'); m.deleteAttribute('skinWeight'); return m; })();
+  cache[pose] ||= (() => { const g = smallShape(pose); let m; g.traverse(o => { if (o.isMesh) m = o.geometry; }); m.deleteAttribute('skinIndex'); m.deleteAttribute('skinWeight'); return m; })();
   const o = new THREE.Mesh(cache[pose], material); o.castShadow = true; return o;
 }
 export const skinMaterial = S => { const m = furMaterial({ rough: .58, fur: .05, size: 1, skin: 1, glow: '#5a2210' }); m.color.set(S); return m; };
 
+export const handAhead = () => ahead(() => { makeHand(undefined, undefined, true); });
 /** Your own two hands. The origin is the ground under the marble, +z the way it will go. `userData.dress` gives them a skin and shirt colour. */
-export function makeHand(skin = '#8a5232', cloth = '#c81e5b') {
+export function makeHand(skin = '#8a5232', cloth = '#c81e5b', only = false) {
   const S = '#c4c4c4', K = 1, g = new THREE.Group(), skins = [], sleeves = [], clothM = new THREE.MeshStandardMaterial({ roughness: .95, side: THREE.DoubleSide }), rest = bow(0, K), WR = V3(0, 0, -.05);
   /** One hand with its arm. `at`, `turn`: how the hand stands at rest; `arm`: points from the wrist to the shoulder; the left hand (`side` 1) is a right one in the mirror. */
   const make = (pose, at, turn, side, rig, arm) => {
     const { out, joints: J } = flesh(pose, S, rig), M = new THREE.Matrix4().compose(at, turn, V3(side > 0 ? -K : K, K, K)), back = M.clone().invert(), elbow = arm.map(p => V3(...p).multiplyScalar(K).add(at)), [b, c, d] = elbow.map(p => p.clone().applyMatrix4(back));
     out.push(cap('arm', WR.toArray(), b.toArray(), .125, .185, S), cap('arm', b.toArray(), c.toArray(), .185, .24, S));
-    const h = buildCreature({ size: 1, cell: .031, k: .034, rough: .55, fur: .045, skin: 1, glow: '#5a2210', bones: { root: [null, 0, 0, 0], arm: ['root', ...WR.toArray()], [rig + 1]: ['root', ...J[rig + 1]], [rig + 2]: [rig + 1, ...J[rig + 2]], [rig + 3]: [rig + 2, ...J[rig + 3]], ...(rig === 'i' && { t1: ['root', ...J.t1] }) }, prims: out }), B = {}; h.traverse(o => { if (o.isBone) B[o.name] = o; if (o.isMesh) o.frustumCulled = false; if (o.isSkinnedMesh) skins.push(o); });
+    const h = buildCreature({ size: 1, cell: .031, k: .034, rough: .55, fur: .045, skin: 1, glow: '#5a2210', bones: { root: [null, 0, 0, 0], arm: ['root', ...WR.toArray()], [rig + 1]: ['root', ...J[rig + 1]], [rig + 2]: [rig + 1, ...J[rig + 2]], [rig + 3]: [rig + 2, ...J[rig + 3]], ...(rig === 'i' && { t1: ['root', ...J.t1] }) }, prims: out }), B = {}; if (only) return; h.traverse(o => { if (o.isBone) B[o.name] = o; if (o.isMesh) o.frustumCulled = false; if (o.isSkinnedMesh) skins.push(o); });
     const from = b.clone().lerp(c, .9), sleeve = new THREE.Mesh(new THREE.CylinderGeometry(.4, .32, from.distanceTo(d), 24, 1, true), clothM); sleeve.position.lerpVectors(from, d, .5).sub(WR); sleeve.quaternion.setFromUnitVectors(V3(0, 1, 0), d.clone().sub(from).normalize()); sleeve.castShadow = true; sleeve.frustumCulled = false; B.arm.add(sleeve); sleeves.push(sleeve);
     if (side < 0) { const tie = new THREE.Mesh(new THREE.TorusGeometry(.152, .022, 8, 30), new THREE.MeshStandardMaterial({ color: '#b3202a', roughness: .9 })); tie.position.lerpVectors(WR, b, .3).sub(WR); tie.quaternion.setFromUnitVectors(V3(0, 0, 1), b.clone().sub(WR).normalize()); tie.castShadow = true; B.arm.add(tie); }
     const dir = b.clone().sub(WR).normalize(), T = V3(), I = new THREE.Matrix4(); h.scale.set(side > 0 ? -K : K, K, K); g.add(h);
@@ -76,7 +81,7 @@ export function makeHand(skin = '#8a5232', cloth = '#c81e5b') {
     const put = (at, turn) => { h.position.copy(at); h.quaternion.copy(turn); h.updateMatrix(); T.copy(elbow[0]).applyMatrix4(I.copy(h.matrix).invert()).sub(WR).normalize(); B.arm.quaternion.setFromUnitVectors(dir, T); };
     return { B, put };
   };
-  const right = make('bow', rest.right, rest.rightTurn, -1, 'm', [[-.5, .2, -.85], [-1.5, .72, -2.2], [-2.5, 1.3, -3.3]]), left = make('pinch', rest.left, rest.leftTurn, 1, 'i', [[.72, .06, -.7], [2.1, .25, -2], [3.2, .5, -3]]), base = new THREE.Color(S);
+  const right = make('bow', rest.right, rest.rightTurn, -1, 'm', [[-.5, .2, -.85], [-1.5, .72, -2.2], [-2.5, 1.3, -3.3]]), left = make('pinch', rest.left, rest.leftTurn, 1, 'i', [[.72, .06, -.7], [2.1, .25, -2], [3.2, .5, -3]]); if (only) return; const base = new THREE.Color(S);
   g.userData.dress = (skin, cloth) => { const c = new THREE.Color(skin); for (const o of skins) o.material.color.setRGB(c.r / base.r, c.g / base.g, c.b / base.b); clothM.color.set(cloth); }; g.userData.dress(skin, cloth);
   const marble = g.userData.marble = V3(); g.userData.goli = GOLI * K; // where the marble is held, and how big it is there
   const turnBy = (h, n, v) => { const y = POSE.pinch.yaw[n] || 0; h.quaternion.setFromAxisAngle(AXIS.set(Math.cos(y), 0, -Math.sin(y)), v); AXIS.set(1, 0, 0); };

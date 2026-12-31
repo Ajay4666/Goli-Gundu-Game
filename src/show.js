@@ -1,7 +1,7 @@
 // The preview while you choose: your character turns on a small stage, dances when chosen, and the marble lies next to it.
 // It is drawn into a corner of the game's own picture first and copied from there, so a second 3D context is not needed.
 import * as THREE from 'three';
-import { makeKid } from './kids.js';
+import { makeKid, kidAhead } from './kids.js';
 import { PEOPLE } from './people.js';
 import { marble, LOOKS } from './marble.js';
 import { height, R } from './physics.js';
@@ -16,9 +16,9 @@ export function makeShow(gl, calm) {
   // Drawn with smooth edges into a picture of its own, then copied to the corner.
   const smooth = new THREE.WebGLRenderTarget(4, 4, { samples: 4, generateMipmaps: false, internalFormat: 'RGBA8', colorSpace: THREE.SRGBColorSpace }); smooth.isXRRenderTarget = true; // (this name makes three.js write the finished screen colours into it)
   const copy = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, uniforms: { t: { value: smooth.texture } }, vertexShader: 'varying vec2 u; void main(){ u=uv; gl_Position=vec4(position.xy,0.,1.); }', fragmentShader: 'uniform sampler2D t; varying vec2 u; void main(){ gl_FragColor=vec4(texture2D(t,u).rgb,1.); }' })); copy.frustumCulled = false;
-  const made = new Map(); let char = -1, look = -1, kid = null, ball = null, due = 0, party = 0, style = 0, spin = 0, turn = 0, push = 0, drag = null, time = 0, ballIn = 0, near = 0, floor = 0;
+  const made = new Map(); let char = -1, look = -1, kid = null, ball = null, due = 0, party = 0, style = 0, spin = 0, turn = 0, push = 0, drag = null, time = 0, ballIn = 0, near = 0, floor = 0, asked = -1;
   const free = k => { table.remove(k.g); k.g.traverse(o => o.geometry?.dispose()); };
-  const bring = () => { due = 0; let k = made.get(char); if (!k) { k = makeKid(PEOPLE[char]); k.g.position.y = 0; table.add(k.g); if (made.size > 5) { const [c, old] = made.entries().next().value; free(old); made.delete(c); } } made.delete(char); made.set(char, k); for (const q of made.values()) q.g.visible = q === k; kid = k; k.sit(0, 0); k.jump(); k.act('stand', 0, 0, 0); k.head(0, true); canvas.classList.add('on'); if (party > 0) k.mood('laugh', DANCE); };
+  const bring = () => { due = 0; let k = made.get(char); if (!k && asked !== char) { const c = asked = char; kidAhead(PEOPLE[c]).then(() => { if (char === c && !kid) bring(); else if (asked === c) asked = -1; }); return; } asked = -1; if (!k) { k = makeKid(PEOPLE[char]); k.g.position.y = 0; table.add(k.g); if (made.size > 5) { const [c, old] = made.entries().next().value; free(old); made.delete(c); } } made.delete(char); made.set(char, k); for (const q of made.values()) q.g.visible = q === k; kid = k; k.sit(0, 0); k.jump(); k.act('stand', 0, 0, 0); k.head(0, true); canvas.classList.add('on'); if (party > 0) k.mood('laugh', DANCE); };
   canvas.addEventListener('pointerdown', e => { drag = e.clientX; try { canvas.setPointerCapture(e.pointerId); } catch {} }); canvas.addEventListener('pointermove', e => { if (drag == null) return; push = (e.clientX - drag) * .012; turn += push; drag = e.clientX; }); for (const n of ['pointerup', 'pointercancel']) canvas.addEventListener(n, () => { drag = null; });
   canvas.addEventListener('click', () => { if (Math.abs(push) < .01) api.cheer(); push = 0; });
   const api = {

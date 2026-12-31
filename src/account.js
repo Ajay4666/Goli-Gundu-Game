@@ -23,5 +23,7 @@ export async function readPlayer(id) { const { F, at } = await page(id), d = awa
 export async function keepPlayer(id, name, fresh) { const { F, at } = await page(id); await F.setDoc(at, fresh ? { name, coins: 0, level: 1, wins: 0 } : { name }, { merge: true }); }
 export async function login() { const { U, auth } = await prepare(), by = new U.GoogleAuthProvider(); by.setCustomParameters({ prompt: 'select_account' }); await U.signInWithPopup(auth, by); }
 export async function logout() { const { U, auth } = await prepare(); await U.signOut(auth); }
+/** Proof for the game server that this is really the player of this account. */
+export async function idToken() { const { auth } = await prepare(); return auth.currentUser ? auth.currentUser.getIdToken() : null; }
 /** What went wrong, in words for the player. */
 export const trouble = e => ({ 'auth/popup-closed-by-user': 'The login window was closed. Try again, or play as a guest.', 'auth/cancelled-popup-request': '', 'auth/popup-blocked': 'Your browser blocked the login window. Allow pop-ups for this page and try again.', 'auth/unauthorized-domain': 'Gmail login does not work on this address yet. You can play as a guest.', 'auth/network-request-failed': 'No connection to the login. Check your internet and try again.' }[e?.code] ?? 'Gmail login does not work right now. You can play as a guest.');

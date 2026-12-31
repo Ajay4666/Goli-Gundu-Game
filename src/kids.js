@@ -3,7 +3,8 @@
 import * as THREE from 'three';
 import { pose, jolt } from './brawler.js';
 import { buildCreature, cap, ell } from './sdf.js';
-import { smallHand, skinMaterial, bow, GOLI } from './hand.js';
+import { smallHand, smallHands, skinMaterial, bow, GOLI } from './hand.js';
+import { ahead } from './ahead.js';
 import { damp, dampAng, clamp, lerp, smooth } from './util.js';
 import { height, R } from './physics.js';
 import { makeFace } from './face.js';
@@ -19,7 +20,7 @@ function eyeTexture() {
 }
 let eyeMat; const std = (color, rough = .8, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: rough, ...o }), shade = (c, k) => '#' + new THREE.Color(c).multiplyScalar(k).getHexString();
 
-function build(s, G) {
+function build(s, G, only) {
   G *= 1.2; // a little coarser than it could be: nobody sees it, and people are the heaviest thing in a fight
   const S = s.skin, dark = shade(S, .78), lip = '#' + new THREE.Color(S).lerp(new THREE.Color('#a8322e'), .45).getHexString(), H = s.hairc || (s.grey ? '#d9d5cc' : '#17100d'), long = s.low === 'veshti' || s.low === 'long', skirt = s.low === 'skirt', form = FORMS[s.form] || {};
   // suits: `arm`, `leg`, `shoe`, `hand`, `neck` have their own colour; `arms` makes the arms thicker; `flat`: a mask without nose, lips and ears
@@ -67,6 +68,7 @@ function build(s, G) {
   if (s.hair === 'turban') { for (let i = 0; i < 4; i++) q(ell('head', [0, 7.76 + i * .13, -.03 - i * .02], [[.74, .75, .66, .46][i], .17, [.75, .75, .66, .46][i]], i % 2 ? shade(s.capc, .82) : s.capc)); q(ell('head', [.12, 8.0, .6], [.16, .2, .12], s.capc)); }
   if (s.hair === 'bun') q(ell('head', [0, 7.5, -.78], [.28, .27, .24], H), cap('head|', [.04, 7.92, .34], [.44, 7.64, .34], .12, .1, H));
   if (hair.length) join(part(hair, { cell: .062 * G, k: .05, rough: .5, fur: web || s.sleek ? .05 : .55, ...(web ? { glsl: web } : {}) }));
+  if (only) return; // the surfaces were listed
   // rigid details
   const put = (bone, m, x, y, z) => { const b = BONES[bone.replace(/[LR]$/, '*')], sx = /R$/.test(bone) ? -1 : 1; m.position.set(x - b[1] * sx, y - b[2], z - b[3]); m.castShadow = m.geometry.type === 'SphereGeometry' && m.geometry.parameters.radius > .5; B[bone].add(m); return m; }; // of the small things only a cap throws a shadow
   const smat = skinMaterial(s.hand || S), X = s.ex || .235, hm = std(H, .6), eyes = [], lids = [], brows = [], dark2 = []; let smile;
@@ -107,6 +109,8 @@ const HANG = { R: basis([0, 0, 1], [-1, 0, 0], [0, -1, 0]), L: basis([0, 0, -1],
 const AT = V(-.5, 0, 2.55); // where the marble lies when this figure shoots
 
 /** `coarse` above 1 gives a lighter figure, for crowded matches. */
+/** Begins with a player beside the page; after that makeKid() has little to do. */
+export const kidAhead = (spec, coarse = 1) => ahead(() => { build(spec, coarse, true); smallHands(); });
 const HEAD = 1.2; // everybody has a rather big head; damage makes it bigger still
 export function makeKid(spec, coarse = 1) {
   const { g, B, hands, eyes, lids, mien } = build(spec, coarse), Z = spec.size || 1, st = { up: 0, aim: 0, joy: 0, sad: 0, y: 0, x: 0, pull: 0, flick: 9, ph: 0, blink: 2, seed: Math.random() * 9, first: true }, to = { x: 0, z: 0, face: null }, foot = V(), pole = V(), T = V(), q = new THREE.Quaternion(); g.scale.setScalar(Z); g.rotation.order = 'YXZ'; let size = HEAD, grow = HEAD, spring = 0; const swell = dt => { spring += ((grow - size) * 260 - spring * 13) * dt; size = clamp(size + spring * dt, .9, 2.4); B.head.scale.setScalar(size); }, body = { g, B, hands, eyes, lids, Z, st, reach, face };

@@ -67,9 +67,15 @@ One name is used everywhere: against the computer, in rooms and online. Changing
 
 The rules of the database must let a player read and write their own page: `match /players/{id} { allow read, write: if request.auth != null && request.auth.uid == id; }`
 
-**Online battle** (automatic matches, 1 v 1 to 5 v 5) and the **Leaderboard** (broken marbles and points for each kind of match) are visible but say **Coming soon**. Guests see **Login to join the battle** there.
+**Online battle** (Solo 1 v 1, Duo 2 v 2, Squad 4 v 4; `MATCHES` in `src/main.js`) finds other players by itself; it needs the Gmail login. `battle.mjs` checks the login on the server (`whoIs`), keeps the waiting lines (`makeQueue`) and counts the points. Every battle is One hole to 30 points on a random map.
 
-The login uses Firebase (`src/account.js`). Every address the game runs on must be listed in the Firebase console under **Authentication, Settings, Authorized domains**. `localhost` is there already; the live address has to be added once. When the leaderboard opens, the points should be written by the game server, not by the browser: a browser can send any number.
+- Solo waits for a second player. Duo and Squad start at once when they are full, or 25 seconds after the second player came (`FILL_MS`); the computer then plays the empty places.
+- A win gives 30 points, each broken marble 10, and the points made in the match count too (`WIN`, `BREAK`). A match of fewer than 4 shots does not count.
+- Who leaves has 45 seconds to come back (`BACK_MS`), otherwise they are out and get nothing.
+
+The **Top 100** of each kind is written only by the game server, never by a browser. It is kept in Firestore (`rank_solo`, `rank_duo`, `rank_squad`) when the server has the environment variable **`FIREBASE_KEY`**: the whole service account key (JSON, or the same in base64) from the Firebase console, **Project settings, Service accounts, Generate new private key**. Put it only into the settings of the host (Render: **Environment**), never into this repository. Without it the list is kept in `data/ranking.json`, which a hosted server loses with every new version. The Firestore rules must stay closed for these collections; the server does not need a rule.
+
+The login uses Firebase (`src/account.js`). Every address the game runs on must be listed in the Firebase console under **Authentication, Settings, Authorized domains**. `localhost` is there already; the live address has to be added once.
 
 ## Change the game
 
@@ -80,6 +86,7 @@ Run `npm install` once, then `npm run build` after each change.
 | `src/physics.js` | Pits, friction, power |
 | `src/rules.js` | Turns, scoring, winning |
 | `server.mjs`, `src/net.js` | Online rooms and matches |
+| `battle.mjs` | Online battles: login check, waiting lines, points, Top 100 |
 | `src/duel.js` | The fight: strength and speed of the moves, length, how a blow throws a body |
 | `src/brawler.js` | How bodies move, react and fall in a fight |
 | `src/fx.js` | Trails and flashes of the blows |
