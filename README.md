@@ -23,7 +23,7 @@ Friends on the same Wi-Fi use the "On your network" address. A firewall may need
 | Game | How to win |
 | --- | --- |
 | One hole | Everybody throws from 30 m. The order is drawn by lot (red and blue by turns in team play), and the next throws when the marble has stopped. Then the nearest plays first. Each shot has a 15 second clock. A bar shows the life of every marble, above the marble and in the list. Get in the hole, hit a marble from it, get back in: 10 points, then again. Miss a step and the turn passes. Two in the hole on the opening throw: they throw again. Two in the hole during play: the shooter must knock the other out, or the other player answers. Hits take life by impact speed and by how central they are, from 1 to 20 of 100; at zero a marble shatters and its player is out. First to the target (10 to 500, set with the slider; `GOAL` in `src/rules.js`), or the last marble left, wins. The ground is 36 m wide and 48 m long before the loose sand begins, and every marble stays exactly where it stopped. |
-| Last marble | No hole and no points. The marbles start in a wide circle and everybody shoots once in turn. Every hit takes life: at most 20 of 100, or what is set with **Hit damage** (10 to 50, `HIT` in `src/rules.js`). Who breaks a marble shoots again. The last marble, or team, that is not broken wins. |
+| Last marble | Played like One hole, step by step, but without points: throw from 30 m, get in the hole, hit a marble from it, get back in, attack again. Only a hit from the hole does damage: at most 20 of 100, or what is set with **Hit damage** (10 to 50, `HIT` in `src/rules.js`). Who breaks a marble shoots again. The last marble, or team, that is not broken wins. |
 
 | Control | Action |
 | --- | --- |
@@ -147,7 +147,7 @@ The hands (`src/hand.js`, `bow()`) shoot the way goli is played: the thumb of th
 
 Most of the time the sun shines and the air is almost still. A match has one strong wind or none (`WINDY`), and one rain or none (`RAINY`, both in `src/rules.js`). Clouds come before the rain. It lasts 6 to 13 shots, and the water in the hole takes about 8 to 25 shots to go away. It fills the hole up to 25% (light rain), 50% (rain) or 75% (storm); water slows marbles in the hole, and wet sand lets them roll a little further. The weather is part of the match, so everybody in a room has the same. To see rain at once in a match against the computer, open the address with `#rain` at the end.
 
-The small stones on the court fly away when a marble hits them, and a big one slows or turns the marble. A hit takes 1 to 20 life (`WORST` in `src/rules.js`): 20 for one right in the middle at full speed (`FULL`), less when it is slower, comes from far away or hits the side. In One hole only a hit from the hole does damage; in Last marble every hit does. Every turn starts with the aim at the target, but only 85 to 100% right: up to 9 degrees to one side (`astray` in `src/main.js`).
+The small stones on the court fly away when a marble hits them, and a big one slows or turns the marble. A hit takes 1 to 20 life (`WORST` in `src/rules.js`): 20 for one right in the middle at full speed (`FULL`), less when it is slower, comes from far away or hits the side. In both games only a hit from the hole does damage. Every turn starts with the aim at the target, but only 85 to 100% right: up to 9 degrees to one side (`astray` in `src/main.js`).
 
 ## Sound
 

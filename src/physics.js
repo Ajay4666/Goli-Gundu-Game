@@ -27,7 +27,7 @@ export const THROW = .42; // usual angle of the opening throw, in radians
 export const vmax = () => long ? 26 : VMAX;
 /** The weather changes how the ground rolls: wet 0..1, and how full of rain water the holes are, 0..1. */
 export const setSky = s => { wet = s?.wet || 0; water = s?.water || 0; };
-export const setCourt = (kind, where, sky) => { setSky(sky); map = MAPS[where] || MAPS.village; long = kind !== 'pits'; pits = kind === 'hole' ? [HOLE] : kind === 'pits' ? PITS : []; };
+export const setCourt = (kind, where, sky) => { setSky(sky); map = MAPS[where] || MAPS.village; long = kind !== 'pits'; pits = long ? [HOLE] : PITS; };
 /** How far a point is outside the playing area (0 or less: inside). */
 export const outside = (x, z) => long ? Math.max(Math.abs(x) - 18, -25 - z, z - 23) : len(x, z) - EDGE;
 export const activePits = () => pits;
@@ -44,7 +44,7 @@ const E = .02;
 
 /** Small stones on the ground: [x, z, radius] while they lie still, then also [.., vx, vz, height, speed upwards]. None in the way of the first throw, or near a pit. */
 export function scatter(kind, name, n = 64) {
-  const all = kind !== 'pits', out = [], near = kind === 'hole' ? [[HOLE.x, HOLE.z, 2.4]] : all ? [] : PITS.map(p => [p.x, p.z, 1.5]), start = all ? FAR : LINE;
+  const all = kind !== 'pits', out = [], near = all ? [[HOLE.x, HOLE.z, 2.4]] : PITS.map(p => [p.x, p.z, 1.5]), start = all ? FAR : LINE;
   for (let k = 0; k < 900 && out.length < n; k++) {
     const x = (Math.random() * 2 - 1) * 17, z = all ? -24 + Math.random() * 46 : (Math.random() * 2 - 1) * 17; if (!all && len(x, z) > 17 || Math.abs(z - start) < 2.2 && Math.abs(x) < 6.5 || near.some(([a, b, r]) => len(x - a, z - b) < r) || out.some(s => len(s[0] - x, s[1] - z) < .5)) continue;
     const lane = Math.abs(x) < 4; out.push([x, z, lane ? .04 + Math.random() * .035 : .045 + Math.random() ** 2 * .095]); // big ones lie at the sides

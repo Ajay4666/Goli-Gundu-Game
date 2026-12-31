@@ -12,9 +12,8 @@ export const SHOT = 15;
 export const STEEP = 1.4;
 export const MARBLES = 88, CHARACTERS = 62; // how many designs there are to choose from
 export const lineOf = kind => kind === 'pits' ? LINE : FAR;
-/** 'hole': points and one hole. 'last': no hole and no points, every hit does damage, and the last marble that is not broken wins. */
+/** Both have one hole and the same steps: into the hole, hit a marble from there, back into the hole. 'hole': that gives points, and the target wins. 'last': no points, only the last marble that is not broken wins. */
 export const KINDS = ['hole', 'last'], breaks = G => G.kind !== 'pits';
-const MID = { x: 0, z: -1 }; // the middle of the circle in which the marbles lie at the start of 'last'
 
 /** Team play: 0 is the red team, 1 the blue one. Without teams everybody is everybody's rival. */
 export const TEAMS = ['Red', 'Blue'], SIZES = [0, 2, 3, 4, 5], ROOM_SIZES = [...SIZES, 10]; // the biggest teams only in rooms
@@ -47,20 +46,16 @@ function weather(G) {
 }
 export function newGame(kind, players, goal = 50, map = 'village', hit = WORST) {
   const G = { map, teams: players.some(p => p.team != null), kind, players: players.map(p => ({ ...p, score: 0, life: 100, out: false })), balls: [], stones: scatter(kind, map), sky: sky('sun', Math.random() * 6.28), omen: omen(), turn: 0, hits: [], over: false, goal, worst: kind === 'last' ? hitOf(hit) : WORST };
-  if (kind === 'hole') Object.assign(G, { phase: 'throw', stage: 'throw', duel: [] });
+  if (breaks(G)) Object.assign(G, { phase: 'throw', stage: 'throw', duel: [] });
   players.forEach((p, i) => G.balls.push(ball((i - (players.length - 1) / 2) * (players.length > 10 ? .8 : 1.1), lineOf(kind), { id: i, p: i, look: p.look })));
   if (G.teams && kind === 'pits') { const [a, b] = [0, 1].map(t => players.map((_, i) => i).filter(i => players[i].team === t)); G.line = []; for (let i = 0; i < Math.max(a.length, b.length); i++) for (const l of [a, b]) if (l[i] != null) G.line.push(l[i]); } // red and blue by turns
-  if (kind === 'hole') { G.order = drawLots(players); G.queue = [...G.order]; G.turn = G.queue[0]; }
-  if (kind === 'last') { // all in a wide circle, equally far from their neighbours; nobody throws first, the order of the shots is drawn
-    G.order = drawLots(players); const n = players.length, r = 4 + Math.min(5, n * .5), turn = Math.random() * 6.28; Object.assign(G, { phase: 'play', stage: 'hit', duel: [], turn: G.order[0] });
-    G.order.forEach((p, i) => { const b = G.balls[p], a = turn + i / n * 6.283; b.x = MID.x + Math.sin(a) * r; b.z = MID.z + Math.cos(a) * r; }); G.stones = G.stones.filter(s => G.balls.every(b => Math.hypot(b.x - s[0], b.z - s[1]) > .7));
-  }
+  if (breaks(G)) { G.order = drawLots(players); G.queue = [...G.order]; G.turn = G.queue[0]; }
   return G;
 }
 export const mine = (G, i = G.turn) => G.balls.find(b => b.p === i);
 export const target = (G, i = G.turn) => COURSE[Math.min(G.players[i].score, COURSE.length - 1)];
 /** The view of the game that ai.js expects. */
-export const forAI = (G, me = G.turn) => ({ balls: G.balls, me: G.balls.indexOf(mine(G, me)), kind: G.kind, pit: G.kind === 'hole' ? HOLE : PITS[target(G)], stage: G.stage, life: G.balls.map(b => G.players[b.p]?.life ?? 100), lob: G.stage === 'throw', duel: (G.duel || []).map(i => G.balls.indexOf(mine(G, i))), foes: G.balls.map((b, i) => i).filter(i => G.balls[i].p >= 0 && foe(G, G.balls[i].p, me)), bonus: G.balls.map((b, i) => i).filter(i => G.balls[i].p >= 0 && foe(G, G.balls[i].p, me) && !G.hits.includes(G.balls[i].p)) });
+export const forAI = (G, me = G.turn) => ({ balls: G.balls, me: G.balls.indexOf(mine(G, me)), kind: G.kind, pit: breaks(G) ? HOLE : PITS[target(G)], stage: G.stage, life: G.balls.map(b => G.players[b.p]?.life ?? 100), lob: G.stage === 'throw', duel: (G.duel || []).map(i => G.balls.indexOf(mine(G, i))), foes: G.balls.map((b, i) => i).filter(i => G.balls[i].p >= 0 && foe(G, G.balls[i].p, me)), bonus: G.balls.map((b, i) => i).filter(i => G.balls[i].p >= 0 && foe(G, G.balls[i].p, me) && !G.hits.includes(G.balls[i].p)) });
 
 /** Call after every physics step: takes broken marbles away. */
 export function sweep(G) {
@@ -74,10 +69,10 @@ function place(G, b, x, z) { // nearest free spot
   for (let i = 0; i < 40; i++) { const o = Math.ceil(i / 2) * .5 * (i % 2 ? 1 : -1); if (G.balls.every(q => q === b || Math.hypot(q.x - x - o, q.z - z) > R * 2.3)) { b.x = x + o; b.z = z; break; } } b.vx = b.vz = 0; b.rest = false;
 }
 // ---------- one hole ----------
-const inside = G => G.kind !== 'hole' ? [] : G.order.filter(i => !G.players[i].out && inPit(mine(G, i), HOLE));
+const inside = G => !breaks(G) ? [] : G.order.filter(i => !G.players[i].out && inPit(mine(G, i), HOLE));
 /** Start of a shot: a marble lying in the hole may attack, any other must reach the hole first. */
 function ready(G) {
-  const b = mine(G); G.duel = []; if (G.kind === 'hole' && !inPit(b, HOLE)) { G.stage = 'hole'; return; }
+  const b = mine(G); G.duel = []; if (breaks(G) && !inPit(b, HOLE)) { G.stage = 'hole'; return; }
   G.stage = 'hit'; G.duel = inside(G).filter(i => foe(G, i, G.turn)); // others in here too: they must be knocked out first
   b.rest = false;
 }
@@ -153,13 +148,8 @@ function broken(G, fell, won) {
   if (!won && first.length && P.filter(p => !p.out).length + fell.length >= FIGHTERS) { G.pend = first.at(-1); P[G.pend].fought = true; return false; }
   if (ended(G)) return true; if (won) { G.over = true; G.winners = side(G, G.turn); } return won;
 }
-/** The last marble wins: one shot each, and who breaks a marble shoots again. */
-function settleLast(G) {
-  const fell = G.fell || [], ev = { sunk: [], again: fell.length > 0, who: G.turn, stage: G.stage, struck: G.struck, fell: [...fell], points: 0 }; G.struck = null; G.fell = [];
-  if (broken(G, fell, false)) return ev; if (ev.again) ready(G); else pass(G); return ev;
-}
 function settleHole(G) {
-  const ev = { sunk: [], again: false, who: G.turn, stage: G.stage, struck: G.struck, points: 0 }, P = G.players, b = mine(G), n = P.length;
+  const ev = { sunk: [], again: false, who: G.turn, stage: G.stage, struck: G.struck, points: 0 }, P = G.players, b = mine(G), worth = G.kind === 'hole' ? POINTS : 0;
   const home = inPit(b, HOLE); if (home) ev.sunk.push(G.turn); G.struck = null;
   if (G.phase === 'throw') {
     G.queue = G.queue.filter(i => i !== G.turn); if (G.queue.length) { G.turn = G.queue[0]; return ev; } // the next one in the drawn order
@@ -168,13 +158,13 @@ function settleHole(G) {
   const fight = G.duel.length > 0, still = G.duel.filter(i => !P[i].out && inPit(mine(G, i), HOLE)); ev.fight = fight;
   if (G.stage === 'hole') ev.again = home;
   else if (G.stage === 'hit') { ev.again = ev.struck != null && (!fight || !still.includes(ev.struck)); // in a hole fight the other marble has to leave the hole
-    if (ev.again && home) ev.points = POINTS; }
-  else { ev.again = home; if (home) ev.points = POINTS; }
+    if (ev.again && home) ev.points = worth; }
+  else { ev.again = home; if (home) ev.points = worth; }
   P[G.turn].score += ev.points;
   const fell = G.fell || []; if (fell.length) ev.again = true; // who breaks a marble always shoots again, whatever comes out of the fight
-  const won = points(G, G.turn) >= G.goal; G.fell = [];
+  const won = worth > 0 && points(G, G.turn) >= G.goal; G.fell = [];
   if (broken(G, fell, won)) return ev;
-  if (ev.again && !home) G.stage = 'back'; // hit someone: now return for the points
+  if (ev.again && !home) G.stage = 'back'; // hit someone: now return (for the points)
   else if (!ev.again && still.length) { G.turn = still[0]; ev.reply = true; ready(G); } // missed: the marble in the hole answers
   else if (!ev.again) {
     pass(G);
@@ -185,7 +175,7 @@ function settleHole(G) {
 /** When everything has stopped. Returns what happened, and moves the turn on. Every marble stays exactly where it stopped; only a repeated opening throw goes back to the line. */
 export function settle(G) { const ev = count(G); if (!G.over) weather(G); return ev; }
 function count(G) {
-  if (G.kind === 'hole') return settleHole(G); if (G.kind === 'last') return settleLast(G);
+  if (breaks(G)) return settleHole(G);
   const ev = { sunk: [], again: false, who: G.turn }, P = G.players; let again = false;
   if (G.struck != null) again = true;
   for (const b of G.balls) {

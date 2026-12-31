@@ -5,10 +5,10 @@ const gauss = () => Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(6.283
 const ang = (a, b) => Math.atan2(b.x - a.x, -(b.z - a.z));
 
 export function think(game, skill) {
-  const s = SKILL[skill], { balls, me, kind } = game, from = balls[me], tries = []; let best = { v: -1e9, a: 0, p: .7, e: 0 };
-  if (kind === 'hole' && game.lob) { // the opening throw
+  const s = SKILL[skill], { balls, me } = game, hole = game.kind !== 'pits', from = balls[me], tries = []; let best = { v: -1e9, a: 0, p: .7, e: 0 };
+  if (hole && game.lob) { // the opening throw
     const a = ang(from, game.pit); for (const o of [-.04, -.02, 0, .02, .04]) for (let p = .6; p < 1; p += .03) tries.push([a + o, p]);
-  } else if (kind === 'hole' && game.stage === 'hit' && game.duel.length) { // face to face inside the hole
+  } else if (hole && game.stage === 'hit' && game.duel.length) { // face to face inside the hole
     for (const i of game.duel) for (const o of [-.3, -.12, 0, .12, .3]) for (const p of [.3, .45, .6, .8, 1]) tries.push([ang(from, balls[i]) + o, p]);
   } else if (game.stage === 'hit') {
     const far = i => Math.hypot(balls[i].x - from.x, balls[i].z - from.z), close = [...game.foes].sort((i, j) => far(i) - far(j)), weak = [...game.foes].sort((i, j) => game.life[i] - game.life[j] || far(i) - far(j)), them = [...new Set([...close.slice(0, 3), ...weak.slice(0, 2)])].map(i => balls[i]); /* not all of twenty: that would take seconds */ for (const b of them) for (const o of [-.05, -.025, 0, .025, .05]) for (const p of [.5, .7, .85, 1]) tries.push([ang(from, b) + o, p]);
@@ -22,8 +22,7 @@ export function think(game, skill) {
   for (const [a, p, e = up] of tries) {
     if (Math.random() > s.n) continue;
     const pw = Math.min(1, Math.max(.08, p)), r = simulate(balls, me, a, pw, e, game.lob); let v = Math.random() * .2;
-    if (kind === 'last') { const b = r.balls[me], hit = game.foes.filter(i => r.hits.has(i)), near = Math.min(...game.foes.map(i => Math.hypot(r.balls[i].x - b.x, r.balls[i].z - b.z))); v += hit.length ? 20 + Math.min(r.force, 24) * .5 + Math.max(...hit.map(i => 100 - game.life[i])) * .06 : -near * .5; } // weak marbles first; a miss should at least end near somebody
-    else if (kind === 'hole' && game.stage === 'hit') { const b = r.balls[me]; if (game.duel.length) v += game.duel.some(i => r.hits.has(i) && !inPit(r.balls[i], game.pit)) ? 12 : -8; v += (game.foes.some(i => r.hits.has(i)) ? 20 + Math.min(r.force, 18) * .25 : 0) - Math.hypot(b.x - game.pit.x, b.z - game.pit.z) * .6; }
+    if (hole && game.stage === 'hit') { const b = r.balls[me]; if (game.duel.length) v += game.duel.some(i => r.hits.has(i) && !inPit(r.balls[i], game.pit)) ? 12 : -8; v += (game.foes.some(i => r.hits.has(i)) ? 20 + Math.min(r.force, 18) * .25 : 0) - Math.hypot(b.x - game.pit.x, b.z - game.pit.z) * .6; }
     else { const b = r.balls[me], pit = game.pit; v += inPit(b, pit) ? 20 : -Math.hypot(b.x - pit.x, b.z - pit.z); if (game.bonus.some(i => r.hits.has(i))) v += 3; }
     if (v > best.v) best = { v, a, p: pw, e };
   }
