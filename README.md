@@ -130,6 +130,8 @@ A marble can stop anywhere, also beside a pot, a wall or a tree. `src/stand.js` 
 
 ## Bots in a room
 
+On a computer's screen (from 1100 x 560) the room page shows everything at once without scrolling: characters, marbles, players and all settings, and the chat from top to bottom at the right. `fitRoom` in `src/main.js` picks the biggest size at which all characters and marbles fit. Smaller screens and phones keep the page that scrolls.
+
 Without teams the host can give free places to bots, one by one or all of them (`bots` of the room in `server.mjs`). A friend who comes in always gets a place before a bot. With teams the computer plays every empty place.
 
 ## Day, night and picture quality
