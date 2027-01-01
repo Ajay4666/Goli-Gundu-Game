@@ -23,7 +23,7 @@ Friends on the same Wi-Fi use the "On your network" address. A firewall may need
 | Game | How to win |
 | --- | --- |
 | One hole | Everybody throws from 30 m. The order is drawn by lot (red and blue by turns in team play), and the next throws when the marble has stopped. Then the nearest plays first. Each shot has a 15 second clock. A bar shows the life of every marble, above the marble and in the list. Get in the hole, hit a marble from it, get back in: 10 points, then again. Miss a step and the turn passes. Two in the hole on the opening throw: they throw again. Two in the hole during play: the shooter must knock the other out, or the other player answers. Hits take life by impact speed and by how central they are, from 1 to 20 of 100; at zero a marble shatters and its player is out. First to the target (10 to 500, set with the slider; `GOAL` in `src/rules.js`), or the last marble left, wins. The ground is 36 m wide and 48 m long before the loose sand begins, and every marble stays exactly where it stopped. |
-| Last marble | Played like One hole, step by step, but without points: throw from 30 m, get in the hole, hit a marble from it, get back in, attack again. Only a hit from the hole does damage: at most 20 of 100, or what is set with **Hit damage** (10 to 50, `HIT` in `src/rules.js`). Who breaks a marble shoots again. The last marble, or team, that is not broken wins. |
+| Last marble | Played like One hole, step by step, but without points: throw from 30 m, get in the hole, hit a marble from it, get back in, attack again. Only a hit from the hole does damage: at most 20 of 100, or what is set with **Hit damage** (10 to 50, `HIT` in `src/rules.js`). Who breaks a marble shoots again. The last marble, or team, that is not broken wins. In team play of both games red and blue take turns, one shooter each (`upNext` in `src/rules.js`). |
 
 | Control | Action |
 | --- | --- |
@@ -111,7 +111,7 @@ Run `npm install` once, then `npm run build` after each change.
 
 ## Leaving and coming back
 
-**Names.** Whoever creates or joins a room must type a name first; the game makes none up. It can still be changed in the room until the match starts.
+**Names.** Nobody starts without a name they typed, not against the computer, not in a room and not in an online battle; the game makes none up. It can still be changed in the room until the match starts.
 
 **Removing somebody who is offline, and a new host.** Whoever opened the room is the host, also while they are offline in a match. The host can ask to remove a player who is offline: the others who are online vote for 20 seconds, and more than half must say yes. The marble then leaves the match, and that player can join again when it ends. Anybody can ask to be the host: a host who is online answers alone, otherwise the others vote. When nobody else is online, it happens at once.
 

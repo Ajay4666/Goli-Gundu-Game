@@ -27,8 +27,10 @@ function best(G, list) { const top = Math.max(...list.map(i => points(G, i))), w
 /** The order of the opening throw is drawn by lot. In team play red and blue take turns. */
 function drawLots(players) {
   const mix = l => { for (let i = l.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [l[i], l[j]] = [l[j], l[i]]; } return l; }, all = mix(players.map((_, i) => i)); if (!players.some(p => p.team != null)) return all;
-  const two = mix([0, 1]).map(t => all.filter(i => players[i].team === t)), out = []; for (let i = 0; i < all.length; i++) for (const l of two) if (l[i] != null) out.push(l[i]); return out;
+  return byTurns(mix([0, 1]).map(t => all.filter(i => players[i].team === t)));
 }
+/** One of the first team, one of the second, and so on. */
+function byTurns(two) { const out = []; for (let i = 0; i < Math.max(...two.map(l => l.length)); i++) for (const l of two) if (l[i] != null) out.push(l[i]); return out; }
 // ---------- the weather ----------
 /** wind, clouds, rain (all 0..1), for how many shots, and how full the holes get. */
 const SKIES = { sun: [.3, .12, 0, 4, 9], wind: [.95, .3, 0, 1, 1], cloud: [.4, .78, 0, 1, 2], drizzle: [.35, .78, .35, 6, 9, .25], rain: [.55, .95, .72, 9, 13, .5], storm: [1, 1, 1, 7, 10, .75], clear: [.25, .32, 0, 3, 5] };
@@ -117,16 +119,22 @@ export function verdict(G, win) {
 function opened(G, ev) {
   const both = inside(G), far = i => G.players[i].out ? 1e9 : fromHole(mine(G, i));
   if (both.some(i => foe(G, i, both[0]))) { // two or more rivals straight into the hole: they all throw again
-    G.queue = both; ev.rethrow = [...both]; both.forEach((i, k) => place(G, mine(G, i), (k - (both.length - 1) / 2) * 1.1, FAR)); G.turn = both[0]; return ev;
+    if (G.teams) both.splice(0, both.length, ...byTurns([0, 1].map(t => both.filter(i => G.players[i].team === t)).sort((a, b) => b.length - a.length))); G.queue = both; ev.rethrow = [...both]; both.forEach((i, k) => place(G, mine(G, i), (k - (both.length - 1) / 2) * 1.1, FAR)); G.turn = both[0]; return ev;
   }
   G.phase = 'play'; G.order.sort((i, j) => far(i) - far(j)); G.turn = G.order[0]; ev.order = true; ready(G); return ev;
 }
 /** The next player's turn. */
 function pass(G) {
-  const P = G.players, n = P.length;
+  const P = G.players;
   let r; do r = G.resume?.pop(); while (r && (P[r.turn].out || r.turn === G.turn)); // a marble that came back had its shot: now the player who was interrupted goes on
   if (r) { G.turn = r.turn; if (r.stage === 'back' && !inPit(mine(G), HOLE)) { G.stage = 'back'; G.duel = []; } else ready(G); }
-  else { do G.turn = G.order[(G.order.indexOf(G.turn) + 1) % n]; while (P[G.turn].out); ready(G); }
+  else { G.turn = upNext(G); ready(G); }
+}
+/** Who shoots after this player: the next in the order. In team play red and blue take turns, one shooter each, and every team goes round its own players. */
+function upNext(G) {
+  const P = G.players, l = G.order, n = l.length, from = (at, may) => { for (let k = 1; k <= n; k++) { const i = l[(at + k) % n]; if (!P[i].out && may(i)) return i; } }, t = P[G.turn].team; let i;
+  if (G.teams) { (G.shot ||= {})[t] = G.turn; const was = G.shot[1 - t]; i = from(was == null ? -1 : l.indexOf(was), q => P[q].team !== t); }
+  return i ?? from(l.indexOf(G.turn), () => true);
 }
 /** A player who went away is taken out of the match, marble and all. Everybody else goes on; the last one, or the last team, wins. */
 export function leave(G, i) {
