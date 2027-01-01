@@ -133,11 +133,11 @@ Without teams the host can give free places to bots, one by one or all of them (
 
 ## Day, night and picture quality
 
-"Light" (day or night) and "Graphics" stand on the page after **Play** and in the match menu. Against the computer you choose them for yourself (they begin as Day and Auto). In a room only the host chooses them, in the room page or in the match menu, and everybody in the room gets the same (`time` and `gfx` of the room in `server.mjs`). "Auto" fits the picture to each device. The bazaar is always lit at night, with a fine rain that is only seen: marbles roll there as on dry ground until it really rains in the match (`air` in `src/main.js`).
+"Light" (day or night) stands on the page after **Play** and in the match menu. Against the computer you choose it for yourself (it begins as Day). In a room only the host chooses it, in the room page or in the match menu, and everybody in the room gets the same (`time` of the room in `server.mjs`). There is no setting for the graphics: every device starts with the best picture and the game fits it by itself. The bazaar is always lit at night, with a fine rain that is only seen: marbles roll there as on dry ground until it really rains in the match (`air` in `src/main.js`).
 
 `AIR.uNight` (`src/wind.js`) goes from 0 to 1 and turns everything at once: sky, lamps, windows (`LIT` in `src/world.js`), glass, rain. When the ground is wet, `makeMirror` draws the scene a second time upside down with fewer pixels, and the ground shows it: sharp in puddles, as long streaks elsewhere. Things on the layer `DRY` are left out of it. The beams under the lamps are in `src/look.js`.
 
-Low, Medium and High are fixed (`GFX` in `src/main.js`). Auto starts with the best and steps down by itself: first the fine mirror, then the contact shading, then mirror and beams, last the number of pixels.
+Every device, phones too, starts with the best and steps down by itself only when it can't keep up (`frame` in `src/main.js`): first the fine mirror, then the contact shading, then mirror and beams, last the number of pixels.
 
 ## Sun, weather, stones and damage
 
