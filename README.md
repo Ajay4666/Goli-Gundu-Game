@@ -37,7 +37,7 @@ Friends on the same Wi-Fi use the "On your network" address. A firewall may need
 | **How to play** | Pictures of the controls. They also open before your first match. |
 | Esc | Menu and rules |
 
-When a marble breaks, its player can ask for a fight with whoever went for that marble the most, who is not always the one who broke it. The game keeps count of each player: life taken from the marble, plus 5 for every shot that hit it and 3 for every shot aimed at it, even a miss. The other players vote, and it happens if more vote for than against. It changes nothing in the match. The fight lasts 60 seconds, in the evening light at a place of the map you play on (for example by the fishing boats, or by the school stage), with the other players watching. Whoever has lost more life when the time is up, or runs out first, loses and falls in one of nine ways, picked at random. Knock-downs during the fight depend on the blow.
+When a marble breaks, its player can ask for a fight with the player who broke it. If that player is out or offline, the next in order takes the fight (`rivalOf` in `src/rules.js`): first who went for that marble the most, then the others as they shoot. For this the game keeps count of each player: life taken from the marble, plus 5 for every shot that hit it and 3 for every shot aimed at it, even a miss. The other players have 15 seconds to vote (the time left stands beside the question, `voteClock`), then the votes given so far decide: it happens if more vote for than against. It changes nothing in the match. The fight lasts 60 seconds, in the evening light at a place of the map you play on (for example by the fishing boats, or by the school stage), with the other players watching. Whoever has lost more life when the time is up, or runs out first, loses and falls in one of nine ways, picked at random. Knock-downs during the fight depend on the blow.
 
 | Control | Left player (or the only one) | Right player |
 |---|---|---|
@@ -87,6 +87,7 @@ Run `npm install` once, then `npm run build` after each change.
 | `src/rules.js` | Turns, scoring, winning |
 | `server.mjs`, `src/net.js` | Online rooms and matches |
 | `battle.mjs` | Online battles: login check, waiting lines, points, Top 100 |
+| `src/chat.js`, `src/words.js` | The chat of a room and of a match, and what may be said in it |
 | `src/duel.js` | The fight: strength and speed of the moves, length, how a blow throws a body |
 | `src/brawler.js` | How bodies move, react and fall in a fight |
 | `src/fx.js` | Trails and flashes of the blows |
@@ -113,7 +114,7 @@ Run `npm install` once, then `npm run build` after each change.
 
 **Names.** Nobody starts without a name they typed, not against the computer, not in a room and not in an online battle; the game makes none up. It can still be changed in the room until the match starts.
 
-**Removing somebody who is offline, and a new host.** Whoever opened the room is the host, also while they are offline in a match. The host can ask to remove a player who is offline: the others who are online vote for 20 seconds, and more than half must say yes. The marble then leaves the match, and that player can join again when it ends. Anybody can ask to be the host: a host who is online answers alone, otherwise the others vote. When nobody else is online, it happens at once.
+**Removing somebody, and a new host.** Whoever opened the room is the host, also while they are offline in a match. The host can ask to remove a player who is offline: the others who are online vote for 15 seconds, and everybody sees the seconds that are left. As soon as more than half say yes, or so many say no that this cannot happen any more, the vote is over; otherwise the votes given until then decide, and with as many yes as no the player stays. The marble then leaves the match, and that player can join again when it ends. A player who is online can be kicked in the same way, but with only two players it is not possible. In online battles nobody can be kicked. The match is paused until the vote is over (`halted`): nobody can shoot, and the clock then goes on where it stood. During a fight the host has to wait with the question. Anybody can ask to be the host: a host who is online answers alone, otherwise the others vote. When nobody else is online, it happens at once.
 
 Removing and a new host are in the match menu (`petition` and `counted` in `server.mjs`).
 
@@ -157,9 +158,17 @@ The small stones on the court fly away when a marble hits them, and a big one sl
 
 `src/audio.js` makes every sound. Each place has its own air: palms, koel and a temple bell in the village; waves and gulls on the beach; leaves, children and the school bell at school; glasses, a bus horn and crows at the tea stall; macaws, frogs, far howler monkeys and falling water in the forest. Marbles, sand, stones, wood and clapping are worked out as short knocks and grains (`make()`), not as notes. `AIR` sets how strong the wind and the sea are.
 
+## Chat
+
+Before the match the chat stands open in the room, for everybody. In the match it opens with the chat icon (key Y): plain words without a box at the right side, between the clock and the power bar, with the newest few lines; older ones can be scrolled. After a message is sent the keys belong to the game again. What comes in while it is closed is shown in the same place for some seconds. Without teams there is only this global chat; in team games it has two lists, **Global** and **Team**. Players can mute each other on their own screen. Nothing is stored: the server only hands a message on (`talk` in `server.mjs`), and the lists are emptied when the match ends or the room is left. Everybody can send 5 messages in 8 seconds, 120 letters each. Where strangers meet, in online battles and open rooms, only the ready phrases in `QUICK` (`src/words.js`) can be sent.
+
+## Who is not looking
+
+A player has 15 seconds for a shot, and up to 6 more until their page is ready. When another app or tab is in front of the game, the others wait only 8 seconds (`GONE` in `server.mjs`), and after 5 seconds without a sign they read whom they wait for. Who comes back sees the match as it is now; shots that were missed are not played again.
+
 ## Winning a fight
 
-There is a fight only when at least three marbles were in play when one broke (`FIGHTERS` in `src/rules.js`). If the owner of the broken marble wins, it comes together again in the same place with 25 life (`BACK`) and shoots at once; then the interrupted player goes on. If the other one wins, that marble gets 15 more life (`BONUS`). A draw changes nothing. Who broke the marble shoots again in any case. Everybody has only one fight for their marble in a match: who loses it is out, and a marble that came back and breaks again is out too, without a fight. Who is out does not vote and is no opponent any more, but watches until the match ends.
+There is a fight only when at least three marbles were in play when one broke (`FIGHTERS` in `src/rules.js`). If the owner of the broken marble wins, it comes together again in the same place with 25 life (`BACK`) and has its place in the order again; who broke it loses the extra shot, and the next player in the order goes on. If the other one wins, that marble gets 15 more life (`BONUS`) and shoots again. After a draw, or without a fight, who broke the marble shoots again (`verdict`). Everybody has only one fight for their marble in a match: who loses it is out, and a marble that came back and breaks again is out too, without a fight. Who is out does not vote and is no opponent any more, but watches until the match ends.
 
 A block holds for 3 seconds (`BLOCK` in `src/duel.js`), then it must rest for 3 seconds (`REST`). The Block button shows both.
 

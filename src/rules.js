@@ -99,19 +99,25 @@ export function aimedAt(G, angle) {
 export function hunters(G, victim) {
   return Object.entries(G.players[victim].by || {}).filter(([i]) => !G.players[i].out).map(([i, f]) => ({ who: +i, ...f, score: f.life + f.hits * 5 + f.aims * 3 })).sort((a, b) => b.score - a.score || (b.who === G.turn) - (a.who === G.turn));
 }
+/** Who has to take the fight for this broken marble: the player who broke it. If they are out, or not `here` any more, the next in order who still plays: the keenest hunters, then the others as they shoot. */
+export function rivalOf(G, victim, by, here = () => true) {
+  const P = G.players, l = G.order || P.map((_, i) => i), at = l.indexOf(by), may = [by, ...hunters(G, victim).map(h => h.who), ...l.slice(at + 1), ...l.slice(0, at + 1)].filter(i => P[i] && !P[i].out && foe(G, i, victim));
+  return may.find(here) ?? may[0] ?? null;
+}
 export const fromHole = b => Math.hypot(b.x - HOLE.x, b.z - HOLE.z);
-/** A fight needs three marbles in play when one breaks; between the last two there is none. The winner's prize: a broken marble comes back with BACK life and shoots at once, any other gets BONUS life. */
+/** A fight needs three marbles in play when one breaks; between the last two there is none. The winner's prize: a broken marble comes back with BACK life, any other gets BONUS life. */
 export const FIGHTERS = 3, BACK = 25, BONUS = 15;
 function ended(G) {
   const P = G.players, alive = P.map((p, i) => i).filter(i => !P[i].out), last = !alive.some(i => foe(G, i, alive[0])); // one player, or one team, is left
   if (!last) return false; G.over = true; G.winners = side(G, alive[0]); return true; // who is out watches the others until then
 }
-/** After the fight, or when there was none (win: null). Returns who came back and who got more life. */
-export function verdict(G, win) {
+/** After the fight, or when there was none (win: null). Returns who came back and who got more life. It also decides who shoots: whoever broke the marble shoots again,
+ * but not after losing the fight for it (`rival`: who fought the owner). Then the next in the order goes on, and the marble that came back has its place in that order again. */
+export function verdict(G, win, rival = null) {
   const ev = { win, back: null, up: null }; if (G.pend == null) return ev; G.pend = null; const p = G.players[win];
   if (p?.out) {
     const b = ball(...p.grave, { id: win, p: win, look: p.look }); G.balls.push(b); place(G, b, ...p.grave); p.out = false; p.life = BACK; p.by = {}; ev.back = win;
-    (G.resume ||= []).push({ turn: G.turn, stage: G.stage }); G.turn = win; ready(G);
+    if (rival === G.turn) pass(G);
   } else if (p) { p.life = Math.min(100, p.life + BONUS); ev.up = win; }
   ended(G); return ev;
 }
@@ -125,10 +131,7 @@ function opened(G, ev) {
 }
 /** The next player's turn. */
 function pass(G) {
-  const P = G.players;
-  let r; do r = G.resume?.pop(); while (r && (P[r.turn].out || r.turn === G.turn)); // a marble that came back had its shot: now the player who was interrupted goes on
-  if (r) { G.turn = r.turn; if (r.stage === 'back' && !inPit(mine(G), HOLE)) { G.stage = 'back'; G.duel = []; } else ready(G); }
-  else { G.turn = upNext(G); ready(G); }
+  G.turn = upNext(G); ready(G);
 }
 /** Who shoots after this player: the next in the order. In team play red and blue take turns, one shooter each, and every team goes round its own players. */
 function upNext(G) {
@@ -169,7 +172,7 @@ function settleHole(G) {
     if (ev.again && home) ev.points = worth; }
   else { ev.again = home; if (home) ev.points = worth; }
   P[G.turn].score += ev.points;
-  const fell = G.fell || []; if (fell.length) ev.again = true; // who breaks a marble always shoots again, whatever comes out of the fight
+  const fell = G.fell || []; if (fell.length) ev.again = true; // who breaks a marble shoots again, unless they lose the fight for it (see verdict)
   const won = worth > 0 && points(G, G.turn) >= G.goal; G.fell = [];
   if (broken(G, fell, won)) return ev;
   if (ev.again && !home) G.stage = 'back'; // hit someone: now return (for the points)
