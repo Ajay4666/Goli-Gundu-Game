@@ -15,7 +15,7 @@ export function enter(first) { // {t:'create'|'join', code, name, look, ...}
 }
 function open() {
   clearTimeout(timer); ws?.close(); const w = ws = new WebSocket(location.origin.replace(/^http/, 'ws'));
-  w.onopen = () => { tries = 0; const own = want.t === 'join' && key.get(want.code), l = last.get(); send(want.t !== 'join' ? want : own ? { ...want, key: own } : l?.code === want.code ? { ...want, key: l.key, soft: true } : want); };
+  w.onopen = () => { tries = 0; const own = want.t === 'join' && key.get(want.code), l = last.get(); send(want.t === 'quick' ? { ...want, key: l?.key } /* not again into a room that did not want this player */ : want.t !== 'join' ? want : own ? { ...want, key: own } : l?.code === want.code ? { ...want, key: l.key, soft: true } : want); };
   w.onmessage = e => { if (w !== ws) return; const m = JSON.parse(e.data); if (m.t === 'in') { key.set(m.code, m.key); last.set({ code: m.code, key: m.key }); want = { ...want, t: 'join', code: m.code }; } if (m.t === 'no') { want = null; w.close(); } on(m); };
   w.onclose = () => { if (w !== ws || !want) return; if (want.t !== 'join' || ++tries > 15) { want = null; return on({ t: 'no', why: 'The game server cannot be reached' }); } on({ t: 'lost' }); timer = setTimeout(open, Math.min(4000, 500 * tries)); };
 }

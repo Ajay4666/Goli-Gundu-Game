@@ -188,7 +188,7 @@ wss.on('connection', ws => {
     if (++n > 600) return; let m; try { m = JSON.parse(d); } catch { return; } if (!m || typeof m !== 'object') return; const r = ws.room, me = r ? r.seats.findIndex(s => s.ws === ws) : -1;
     if (!r && m.t === 'create') { if (rooms.size >= 200) return send(ws, { t: 'no', why: 'The server is full' }); return create(ws, m); }
     if (!r && m.t === 'quick') { // any open room that still waits for players, the fullest first; none: a new open one
-      const q = [...rooms.values()].filter(q => q.open && !live(q) && q.seats.some(s => s.ws) && q.seats.filter(s => s.ws).length < limit(q)).sort((a, b) => b.seats.filter(s => s.ws).length - a.seats.filter(s => s.ws).length)[0];
+      const q = [...rooms.values()].filter(q => q.open && !live(q) && !q.outs?.has(m.key) && q.seats.some(s => s.ws) && q.seats.filter(s => s.ws).length < limit(q)).sort((a, b) => b.seats.filter(s => s.ws).length - a.seats.filter(s => s.ws).length)[0];
       if (q) return enter(q, m, ws); if (rooms.size >= 200) return send(ws, { t: 'no', why: 'The server is full' }); return create(ws, { ...m, open: true });
     }
     if (!r && m.t === 'battle') return void wantBattle(ws, m);
@@ -202,12 +202,15 @@ wss.on('connection', ws => {
       if (q.G && !q.G.over) return send(ws, { t: 'no', why: 'That match has already started. If you were playing in it, type the same name as before. New players can join when it ends.' }); return enter(q, m, ws);
     }
     if (me < 0) return; const G = r.G, on = live(r);
-    if (r.battle && /^(set|team|pick|name|start)$/.test(m.t)) return; if (m.t === 'set' && me === host(r)) { look(r, m); if (!on) set(r, m); return lobby(r); } // light and graphics may also change during a match
+    if (r.battle && /^(set|team|pick|name|start|out)$/.test(m.t)) return; if (m.t === 'set' && me === host(r)) { look(r, m); if (!on) set(r, m); return lobby(r); } // light and graphics may also change during a match
     if (m.t === 'team' && !on && r.size && r.teams === 'pick' && (m.team === 0 || m.team === 1)) { // choose a team; the host can also move the others, and a full team then gives somebody back
       const who = me === host(r) && Number.isInteger(m.who) ? m.who : me, s = persons(r)[who]; if (!s || s.team === m.team) return; if (inTeam(r, m.team) >= r.size) { if (me !== host(r)) return send(ws, { t: 'note', text: 'That team is full. The host can swap players.' }); persons(r).findLast(q => q.team === m.team).team = s.team; } s.team = m.team; return lobby(r);
     }
     if (m.t === 'pick' && !on) { if (free(r, 'look', m.look, MARBLES, me)) r.seats[me].look = m.look; if (free(r, 'char', m.char, CHARACTERS, me)) r.seats[me].char = m.char; return lobby(r); }
     if (m.t === 'name' && !on) { if (!clean(m.name, 14) || /^you$/i.test(clean(m.name, 14))) return lobby(r); r.seats[me].name = freeName(r, m.name, r.seats[me]); return lobby(r); }
+    if (m.t === 'out' && me === host(r) && !on) { // before the match the host alone decides; the name must fit too, because the places move up when somebody leaves
+      const s = persons(r)[m.who]; if (!s?.ws || s === r.seats[me] || s.name !== m.name) return; const w = s.ws; (r.outs ||= new Set()).add(s.key); drop(w); return send(w, { t: 'no', why: 'The host removed you from this room' });
+    }
     if (m.t === 'start' && me === host(r) && !on) return start(r);
     if (m.t === 'chat') return talk(r, me, m, ws);
     if (m.t === 'away') { r.seats[me].away = m.v === true; if (m.v === true && on && may(G, me) && G.pend == null && r.until - Date.now() > GONE) clock(r, Math.max(0, r.free - Date.now())); return; } // the phone shows something else: the others do not wait long
@@ -224,7 +227,7 @@ wss.on('connection', ws => {
   ws.on('close', () => { clearInterval(calm); queue.leave(ws); drop(ws); });
 });
 function create(ws, m) { if (nameless(m, ws)) return; const q = { code: newCode(), seats: [], kind: 'hole', goal: 30, hit: 20, map: 'village', size: 0, teams: 'pick', open: false, bots: 0, time: 'day', G: null, seq: 0 }; set(q, m); q.seats.push(person(q, m, ws)); deal(q); rooms.set(q.code, q); sit(q, 0, ws); }
-function enter(q, m, ws) { if (nameless(m, ws)) return; q.seats = q.seats.filter(s => s.ws); if (q.seats.length >= limit(q)) return send(ws, { t: 'no', why: `That room is full (${limit(q)} players)` }); q.G = null; q.seats.push(person(q, m, ws)); deal(q); sit(q, q.seats.length - 1, ws); }
+function enter(q, m, ws) { if (nameless(m, ws)) return; if (q.outs?.has(m.key)) return send(ws, { t: 'no', why: 'The host removed you from this room' }); q.seats = q.seats.filter(s => s.ws); if (q.seats.length >= limit(q)) return send(ws, { t: 'no', why: `That room is full (${limit(q)} players)` }); q.G = null; q.seats.push(person(q, m, ws)); deal(q); sit(q, q.seats.length - 1, ws); }
 /** The light is the same for everybody in the room; only the host chooses it. */
 function look(r, m) { if (m.time === 'day' || m.time === 'night') r.time = m.time; }
 function set(r, m) {

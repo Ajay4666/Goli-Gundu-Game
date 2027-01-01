@@ -34,7 +34,7 @@ Friends on the same Wi-Fi use the "On your network" address. A firewall may need
 | On a phone: swipe anywhere on the screen | There are no keys. Left and right turn: slow aims finely, quick turns further, and a finger that stays at the edge goes on turning. Up and down change the height, up to 80 degrees. A swipe never shoots, and it works while the other thumb pulls. |
 | Grab anywhere on the screen (on a phone: grab your marble), pull back in any direction, let go | Aim and power together, like a catapult: the marble flies the opposite way, all 360 degrees. To cancel: go back to the start, let go on the red hole, tap with a second finger, or press Esc or the right mouse button. |
 | Hold Space, then let go | Power and flick by keyboard. Esc cancels. |
-| **How to play** | Pictures of the controls. They also open before your first match. |
+| **How to play** | Pictures of the controls. They open only when you press it. |
 | Esc | Menu and rules |
 
 When a marble breaks, its player can ask for a fight with the player who broke it. If that player is out or offline, the next in order takes the fight (`rivalOf` in `src/rules.js`): first who went for that marble the most, then the others as they shoot. For this the game keeps count of each player: life taken from the marble, plus 5 for every shot that hit it and 3 for every shot aimed at it, even a miss. The other players have 15 seconds to vote (the time left stands beside the question, `voteClock`), then the votes given so far decide: it happens if more vote for than against. It changes nothing in the match. The fight lasts 60 seconds, in the evening light at a place of the map you play on (for example by the fishing boats, or by the school stage), with the other players watching. Whoever has lost more life when the time is up, or runs out first, loses and falls in one of nine ways, picked at random. Knock-downs during the fight depend on the blow.
@@ -55,7 +55,7 @@ On a phone there is a stick for the left thumb (left and right walk, down ducks)
 
 The blue bar is strength: every move uses some and it comes back. The gold bar fills with every hit given or taken. Hits in quick succession do a little more each time.
 
-"How to play" on the main page and the ? button show every move as a short film. It also opens by itself before the first match and in the first room.
+"How to play" on the main page and the ? button show every move as a short film. It never opens by itself.
 
 The white line shows only the start of the path, and never reach another marble.
 
@@ -114,7 +114,7 @@ Run `npm install` once, then `npm run build` after each change.
 
 **Names.** Nobody starts without a name they typed, not against the computer, not in a room and not in an online battle; the game makes none up. It can still be changed in the room until the match starts.
 
-**Removing somebody, and a new host.** Whoever opened the room is the host, also while they are offline in a match. The host can ask to remove a player who is offline: the others who are online vote for 15 seconds, and everybody sees the seconds that are left. As soon as more than half say yes, or so many say no that this cannot happen any more, the vote is over; otherwise the votes given until then decide, and with as many yes as no the player stays. The marble then leaves the match, and that player can join again when it ends. A player who is online can be kicked in the same way, but with only two players it is not possible. In online battles nobody can be kicked. The match is paused until the vote is over (`halted`): nobody can shoot, and the clock then goes on where it stood. During a fight the host has to wait with the question. Anybody can ask to be the host: a host who is online answers alone, otherwise the others vote. When nobody else is online, it happens at once.
+**Removing somebody, and a new host.** In the room, before the match, the host removes a player with the ✕ next to the name, without a vote (`out` in `server.mjs`); that browser cannot come back into this room. In a match the others decide. Whoever opened the room is the host, also while they are offline in a match. The host can ask to remove a player who is offline: the others who are online vote for 15 seconds, and everybody sees the seconds that are left. As soon as more than half say yes, or so many say no that this cannot happen any more, the vote is over; otherwise the votes given until then decide, and with as many yes as no the player stays. The marble then leaves the match, and that player can join again when it ends. A player who is online can be kicked in the same way, but with only two players it is not possible. In online battles nobody can be kicked. The match is paused until the vote is over (`halted`): nobody can shoot, and the clock then goes on where it stood. During a fight the host has to wait with the question. Anybody can ask to be the host: a host who is online answers alone, otherwise the others vote. When nobody else is online, it happens at once.
 
 Removing and a new host are in the match menu (`petition` and `counted` in `server.mjs`).
 
@@ -130,7 +130,7 @@ A marble can stop anywhere, also beside a pot, a wall or a tree. `src/stand.js` 
 
 ## Bots in a room
 
-On a computer's screen (from 1100 x 560) the room page shows everything at once without scrolling: characters, marbles, players and all settings, and the chat from top to bottom at the right. `fitRoom` in `src/main.js` picks the biggest size at which all characters and marbles fit. Smaller screens and phones keep the page that scrolls.
+On a computer's screen (from 1100 x 560) the room page has everything on one screen: the characters and the marbles in two lists with large pictures that scroll (who joined, and so has no settings, sees the names under them too), the chosen character with the marble on a big picture, the players, all settings, and the chat from top to bottom at the right. Smaller screens and phones keep the page that scrolls.
 
 Without teams the host can give free places to bots, one by one or all of them (`bots` of the room in `server.mjs`). A friend who comes in always gets a place before a bot. With teams the computer plays every empty place.
 
