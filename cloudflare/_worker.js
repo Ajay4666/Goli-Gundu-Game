@@ -1,5 +1,5 @@
-// Cloudflare Pages gives out the game; online play is passed on to the game server on Render.
-const SERVER = 'https://goli-gundu-game.onrender.com';
+// Cloudflare Pages gives out the game; online play is passed on to the game server on Railway.
+const SERVER = 'https://goli-gundu-game-production.up.railway.app';
 
 export default {
   async fetch(request, env) {
