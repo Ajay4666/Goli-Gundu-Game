@@ -5,7 +5,7 @@
 import http from 'http'; import zlib from 'zlib'; import fs from 'fs'; import os from 'os'; import path from 'path'; import { createHash, randomInt, randomUUID } from 'crypto'; import { fileURLToPath } from 'url'; import { WebSocketServer } from 'ws';
 import { setCourt, step, launch, MAPS } from './src/physics.js';
 import { PEOPLE } from './src/people.js';
-import { newGame, mine, forAI, sweep, KINDS as GAMES, touched, damage, settle, aimedAt, rivalOf, verdict, goalOf, hitOf, MARBLES, CHARACTERS, SHOT, ROOM_SIZES, leave, STEEP, skip } from './src/rules.js';
+import { newGame, mine, forAI, sweep, KINDS as GAMES, touched, damage, settle, aimedAt, rivalOf, verdict, goalOf, hitOf, hitFor, MARBLES, CHARACTERS, SHOT, ROOM_SIZES, leave, STEEP, skip } from './src/rules.js';
 import { QUICK, tidy } from './src/words.js';
 import { makeThinkers } from './thinker.mjs';
 import { makeRanking, makeQueue, whoIs, results, MODES } from './battle.mjs';
@@ -42,7 +42,7 @@ const ranking = makeRanking(dir), ponder = makeThinkers(), rooms = new Map(), se
 const clean = (v, n) => String(v ?? '').replace(/[^\p{L}\p{M}\p{N} _.-]/gu, '').trim().slice(0, n), num = (v, a, b) => Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : a;
 const live = r => !!r.G && !r.G.over, limit = r => r.size ? r.size * 2 : SEATS, persons = r => r.seats.filter(s => !s.bot), inTeam = (r, t) => persons(r).filter(s => s.team === t).length;
 /** The host is who opened the room, also while they are offline in a match. Somebody else gets it only by asking (see petition), or when the host has no place in the room any more. */
-const host = r => { let i = r.seats.findIndex(s => s.key && s.key === r.boss); if (i < 0) { i = r.seats.findIndex(s => s.ws); if (i >= 0) r.boss = r.seats[i].key; } return i; }, lobby = r => all(r, i => ({ t: 'room', code: r.code, you: i, host: host(r), kind: r.kind, goal: r.goal, hit: r.hit, map: r.map, size: r.size, teams: r.teams, open: r.open, battle: r.battle, bots: bots(r), time: r.time, limit: limit(r), playing: live(r), ask: asked(r), lan: lanIP() && `http://${lanIP()}:${port}`, players: (live(r) ? r.seats : persons(r)).map(s => ({ name: s.name, look: s.look, char: s.char, on: !!s.ws || !!s.bot, bot: s.bot, cut: s.cut, team: r.size && (live(r) || r.teams === 'pick') ? s.team : null })) }));
+const host = r => { let i = r.seats.findIndex(s => s.key && s.key === r.boss); if (i < 0) { i = r.seats.findIndex(s => s.ws); if (i >= 0) r.boss = r.seats[i].key; } return i; }, lobby = r => all(r, i => ({ t: 'room', code: r.code, you: i, host: host(r), kind: r.kind, goal: r.goal, hit: r.hit || hitFor(r.size ? limit(r) : persons(r).length + bots(r), r.kind), auto: !r.hit, map: r.map, size: r.size, teams: r.teams, open: r.open, battle: r.battle, bots: bots(r), time: r.time, limit: limit(r), playing: live(r), ask: asked(r), lan: lanIP() && `http://${lanIP()}:${port}`, players: (live(r) ? r.seats : persons(r)).map(s => ({ name: s.name, look: s.look, char: s.char, on: !!s.ws || !!s.bot, bot: s.bot, cut: s.cut, team: r.size && (live(r) || r.teams === 'pick') ? s.team : null })) }));
 /** Everybody without a place in a team goes to the smaller one. With random teams nobody has a place before the match. */
 function deal(r) { for (const s of persons(r)) if (!r.size || r.teams === 'random') s.team = null; if (r.size && r.teams === 'pick') { const n = [0, 0]; for (const s of persons(r)) if (s.team != null && n[s.team] < r.size) n[s.team]++; else s.team = null; for (const s of persons(r)) if (s.team == null) n[s.team = n[1] < n[0] ? 1 : 0]++; } }
 /** How many places the host gives to computer players when there are no teams: a friend who comes in always gets a place before them. */
@@ -124,7 +124,7 @@ const full = () => { let n = queue.size(); for (const r of rooms.values()) n += 
 /** Seconds for somebody who went away to come back to a battle. */
 const BACK_MS = +(process.env.BACK_MS || 45000), queue = makeQueue({ begin: battle, send });
 function battle(mode, list) {
-  const maps = Object.keys(MAPS), size = MODES[mode], r = { code: newCode(), seats: [], kind: 'hole', goal: 30, hit: 20, map: maps[randomInt(maps.length)], size: size > 1 ? size : 0, teams: 'pick', open: false, battle: mode, bots: 0, time: 'day', G: null, seq: 0 };
+  const maps = Object.keys(MAPS), size = MODES[mode], r = { code: newCode(), seats: [], kind: 'hole', goal: 30, hit: 0, map: maps[randomInt(maps.length)], size: size > 1 ? size : 0, teams: 'pick', open: false, battle: mode, bots: 0, time: 'day', G: null, seq: 0 };
   const mix = [...list]; for (let i = mix.length - 1; i > 0; i--) { const j = randomInt(i + 1); [mix[i], mix[j]] = [mix[j], mix[i]]; }
   mix.forEach((q, i) => { const s = person(r, q, q.ws); s.uid = q.uid; s.team = r.size ? i % 2 : null; r.seats.push(s); }); r.seats.forEach((s, i) => { const q = mix[i]; let v = q.look; for (let k = 0; !free(r, 'look', v, MARBLES, i); k++) v = k; s.look = v; });
   r.boss = r.seats[0].key; rooms.set(r.code, r); for (const s of r.seats) { s.ws.room = r; s.ws.key = s.key; send(s.ws, { t: 'in', code: r.code, key: s.key }); } start(r); return true;
@@ -233,7 +233,7 @@ wss.on('connection', ws => {
   });
   ws.on('close', () => { clearInterval(calm); queue.leave(ws); drop(ws); });
 });
-function create(ws, m) { if (nameless(m, ws)) return; const q = { code: newCode(), seats: [], kind: 'hole', goal: 30, hit: 20, map: 'village', size: 0, teams: 'pick', open: false, bots: 0, time: 'day', G: null, seq: 0 }; set(q, m); q.seats.push(person(q, m, ws)); deal(q); rooms.set(q.code, q); sit(q, 0, ws); }
+function create(ws, m) { if (nameless(m, ws)) return; const q = { code: newCode(), seats: [], kind: 'hole', goal: 30, hit: 0, map: 'village', size: 0, teams: 'pick', open: false, bots: 0, time: 'day', G: null, seq: 0 }; set(q, m); q.seats.push(person(q, m, ws)); deal(q); rooms.set(q.code, q); sit(q, 0, ws); }
 function enter(q, m, ws) { if (nameless(m, ws)) return; if (q.outs?.has(m.key)) return send(ws, { t: 'no', why: 'The host removed you from this room' }); q.seats = q.seats.filter(s => s.ws); if (q.seats.length >= limit(q)) return send(ws, { t: 'no', why: `That room is full (${limit(q)} players)` }); q.G = null; q.seats.push(person(q, m, ws)); deal(q); sit(q, q.seats.length - 1, ws); }
 /** The light is the same for everybody in the room; only the host chooses it. */
 function look(r, m) { if (m.time === 'day' || m.time === 'night') r.time = m.time; }

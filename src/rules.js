@@ -4,8 +4,10 @@ export const COURSE = [0, 1, 2, 1, 0]; // out to the far pit and back
 const POINTS = 10;
 /** The points to win that can be chosen: from, to, in steps of. */
 export const GOAL = [10, 500, 10], goalOf = v => { const [a, b, s] = GOAL; return Math.min(b, Math.max(a, Math.round((+v || 30) / s) * s)); };
-/** 'last' and 'zone' only: the most life one hit can take can be chosen: from, to, in steps of. */
-export const HIT = [10, 50, 5], hitOf = v => { const [a, b, s] = HIT; return Math.min(b, Math.max(a, Math.round((+v || WORST) / s) * s)); };
+/** 'last' and 'zone' only: the most life one hit can take can be chosen: from, to, in steps of. 0: automatic: 20, and in 'last' more when many play (hitFor). It is the same for everybody and stays the same for the whole match. */
+export const HIT = [10, 50, 5], hitOf = v => { const [a, b, s] = HIT; return +v >= a ? Math.min(b, Math.round(v / s) * s) : 0; }, hitFor = (n, kind) => kind !== 'last' ? WORST : n >= 10 ? 35 : n >= 5 ? 30 : WORST;
+/** 'last' only: after so many hits in one turn the next player goes on, so that nobody waits too long. */
+export const MOST = 3, capped = G => G.kind === 'last';
 /** Seconds to aim each shot. */
 export const SHOT = 15;
 /** The steepest throw, in radians: 80 degrees. */
@@ -46,8 +48,8 @@ function weather(G) {
   else if (s.k === 'sun' && o.wind && o.n >= o.wind) { o.wind = 0; next('wind'); } else if (s.k === 'sun' && o.rain && o.n >= o.rain) { o.rain = 0; next('cloud'); }
   if (s.rain) { s.wet = round(Math.min(1, s.wet + s.rain * .5)); s.water = round(Math.min(Math.max(s.full, s.water), s.water + s.rain * .22)); } else { s.wet = round(Math.max(0, s.wet - .05)); s.water = round(Math.max(0, s.water - .03)); }
 }
-export function newGame(kind, players, goal = 50, map = 'village', hit = WORST) {
-  const G = { map, teams: players.some(p => p.team != null), kind, players: players.map(p => ({ ...p, score: 0, life: 100, out: false })), balls: [], stones: scatter(kind, map), sky: sky('sun', Math.random() * 6.28), omen: omen(), turn: 0, hits: [], over: false, goal, worst: pointless(kind) ? hitOf(hit) : WORST };
+export function newGame(kind, players, goal = 50, map = 'village', hit = 0) {
+  const G = { map, teams: players.some(p => p.team != null), kind, players: players.map(p => ({ ...p, score: 0, life: 100, out: false })), balls: [], stones: scatter(kind, map), sky: sky('sun', Math.random() * 6.28), omen: omen(), turn: 0, hits: [], over: false, goal, worst: pointless(kind) ? hitOf(hit) || hitFor(players.length, kind) : WORST };
   if (breaks(G)) Object.assign(G, { phase: 'throw', stage: 'throw', duel: [] });
   players.forEach((p, i) => G.balls.push(ball((i - (players.length - 1) / 2) * (players.length > 10 ? .8 : 1.1), lineOf(kind), { id: i, p: i, look: p.look })));
   if (G.teams && kind === 'pits') { const [a, b] = [0, 1].map(t => players.map((_, i) => i).filter(i => players[i].team === t)); G.line = []; for (let i = 0; i < Math.max(a.length, b.length); i++) for (const l of [a, b]) if (l[i] != null) G.line.push(l[i]); } // red and blue by turns
@@ -112,13 +114,13 @@ function ended(G) {
   if (!last) return false; G.over = true; G.winners = side(G, alive[0]); return true; // who is out watches the others until then
 }
 /** After the fight, or when there was none (win: null). Returns who came back and who got more life. It also decides who shoots: whoever broke the marble shoots again,
- * but not after losing the fight for it (`rival`: who fought the owner). Then the next in the order goes on, and the marble that came back has its place in that order again. */
+ * but not after losing the fight for it (`rival`: who fought the owner), and not after the last hit of a turn (MOST). Then the next in the order goes on, and the marble that came back has its place in that order again. */
 export function verdict(G, win, rival = null) {
-  const ev = { win, back: null, up: null }; if (G.pend == null) return ev; G.pend = null; const p = G.players[win];
+  const ev = { win, back: null, up: null }; if (G.pend == null) return ev; G.pend = null; const p = G.players[win], spent = capped(G) && G.blows >= MOST;
   if (p?.out) {
     const b = ball(...p.grave, { id: win, p: win, look: p.look }); G.balls.push(b); place(G, b, ...p.grave); p.out = false; p.life = BACK; p.by = {}; ev.back = win;
-    if (rival === G.turn) pass(G);
-  } else if (p) { p.life = Math.min(100, p.life + BONUS); ev.up = win; }
+    if (rival === G.turn || spent) pass(G);
+  } else { if (p) { p.life = Math.min(100, p.life + BONUS); ev.up = win; } if (spent && !ended(G)) pass(G); } // it was the last hit of this turn
   ended(G); return ev;
 }
 // ---------- the safe zone of 'zone' ----------
@@ -141,11 +143,11 @@ function opened(G, ev) {
   if (both.some(i => foe(G, i, both[0]))) { // two or more rivals straight into the hole: they all throw again
     if (G.teams) both.splice(0, both.length, ...byTurns([0, 1].map(t => both.filter(i => G.players[i].team === t)).sort((a, b) => b.length - a.length))); G.queue = both; ev.rethrow = [...both]; both.forEach((i, k) => place(G, mine(G, i), (k - (both.length - 1) / 2) * 1.1, FAR)); G.turn = both[0]; return ev;
   }
-  G.phase = 'play'; G.order.sort((i, j) => far(i) - far(j)); G.turn = G.order[0]; ev.order = true; ready(G); if (G.kind === 'zone') firstZone(G); return ev;
+  G.phase = 'play'; G.order.sort((i, j) => far(i) - far(j)); G.turn = G.order[0]; ev.order = true; G.blows = 0; ready(G); if (G.kind === 'zone') firstZone(G); return ev;
 }
 /** The next player's turn. */
 function pass(G) {
-  zoned(G); if (ended(G)) { if (G.players[G.turn].out) G.turn = G.winners[0]; return; } G.turn = upNext(G); ready(G); if (G.zone) G.zone.out = outOfZone(G);
+  zoned(G); if (ended(G)) { if (G.players[G.turn].out) G.turn = G.winners[0]; return; } G.turn = upNext(G); G.blows = 0; ready(G); if (G.zone) G.zone.out = outOfZone(G);
 }
 /** Who shoots after this player: the next in the order. In team play red and blue take turns, one shooter each, and every team goes round its own players. */
 function upNext(G) {
@@ -188,9 +190,11 @@ function settleHole(G) {
   P[G.turn].score += ev.points;
   const fell = G.fell || []; if (fell.length) ev.again = true; // who breaks a marble shoots again, unless they lose the fight for it (see verdict)
   const won = worth > 0 && points(G, G.turn) >= G.goal; G.fell = [];
+  const spent = capped(G) && ev.struck != null && (G.blows = (G.blows || 0) + 1) >= MOST;
   if (broken(G, fell, won)) return ev;
-  if (ev.again && !home) G.stage = 'back'; // hit someone: now return (for the points)
-  else if (!ev.again && still.length) { G.turn = still[0]; ev.reply = true; ready(G); if (G.zone) G.zone.out = false; } // missed: the marble in the hole answers
+  if (spent && ev.again && G.pend == null) { ev.again = false; ev.spent = true; pass(G); } // with a question about a fight the turn ends after it (see verdict)
+  else if (ev.again && !home) G.stage = 'back'; // hit someone: now return (for the points)
+  else if (!ev.again && still.length) { G.turn = still[0]; G.blows = 0; ev.reply = true; ready(G); if (G.zone) G.zone.out = false; } // missed: the marble in the hole answers
   else if (!ev.again) {
     pass(G);
   } else ready(G);
