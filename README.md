@@ -23,7 +23,8 @@ Friends on the same Wi-Fi use the "On your network" address. A firewall may need
 | Game | How to win |
 | --- | --- |
 | One hole | Everybody throws from 30 m. The order is drawn by lot (red and blue by turns in team play), and the next throws when the marble has stopped. Then the nearest plays first. Each shot has a 15 second clock. A bar shows the life of every marble, above the marble and in the list. Get in the hole, hit a marble from it, get back in: 10 points, then again. Miss a step and the turn passes. Two in the hole on the opening throw: they throw again. Two in the hole during play: the shooter must knock the other out, or the other player answers. Hits take life by impact speed and by how central they are, from 1 to 20 of 100; at zero a marble shatters and its player is out. First to the target (10 to 500, set with the slider; `GOAL` in `src/rules.js`), or the last marble left, wins. The ground is 36 m wide and 48 m long before the loose sand begins, and every marble stays exactly where it stopped. |
-| Last marble | Played like One hole, step by step, but without points: throw from 30 m, get in the hole, hit a marble from it, get back in, attack again. Only a hit from the hole does damage: at most 20 of 100, or what is set with **Hit damage** (10 to 50, `HIT` in `src/rules.js`). Who breaks a marble shoots again. The last marble, or team, that is not broken wins. In team play of both games red and blue take turns, one shooter each (`upNext` in `src/rules.js`). |
+| Last marble | Played like One hole, step by step, but without points: throw from 30 m, get in the hole, hit a marble from it, get back in, attack again. Only a hit from the hole does damage: at most 20 of 100, or what is set with **Hit damage** (10 to 50, `HIT` in `src/rules.js`). Who breaks a marble shoots again. The last marble, or team, that is not broken wins. In team play of all games red and blue take turns, one shooter each (`upNext` in `src/rules.js`). |
+| Zone battle | Last marble with a safe zone, a wall of blue light. It starts after three rounds with 2 to 4 players, two with 5 to 9 and one with 10 or more (`freeRounds`), lies round the hole, gets a little smaller after every round and stops while it is still wide (`ZONE` in `src/rules.js`, drawn by `src/zone.js`). It is only there so that nobody hides far away: who begins a turn outside it and does not come inside in that whole turn loses 10 life (`LOSS`), once in a round, and a marble it breaks is out without a fight. |
 
 | Control | Action |
 | --- | --- |
@@ -70,6 +71,7 @@ The rules of the database must let a player read and write their own page: `matc
 **Online battle** (Solo 1 v 1, Duo 2 v 2, Squad 4 v 4; `MATCHES` in `src/main.js`) finds other players by itself; it needs the Gmail login. `battle.mjs` checks the login on the server (`whoIs`), keeps the waiting lines (`makeQueue`) and counts the points. Every battle is One hole to 30 points on a random map.
 
 - Solo waits for a second player. Duo and Squad start at once when they are full, or 25 seconds after the second player came (`FILL_MS`); the computer then plays the empty places.
+- One server takes 3000 players (`MAX_PLAYERS`), computer players and people who wait included. Then no new room or battle begins ("The server is full"), but friends still come into an open room, and nobody loses a match.
 - A win gives 30 points, each broken marble 10, and the points made in the match count too (`WIN`, `BREAK`). A match of fewer than 4 shots does not count.
 - Who leaves has 45 seconds to come back (`BACK_MS`), otherwise they are out and get nothing.
 
@@ -87,6 +89,7 @@ Run `npm install` once, then `npm run build` after each change.
 | `src/rules.js` | Turns, scoring, winning |
 | `server.mjs`, `src/net.js` | Online rooms and matches |
 | `battle.mjs` | Online battles: login check, waiting lines, points, Top 100 |
+| `thinker.mjs` | The computer players of the online matches: they think in helper threads (`THINKERS`, 2), so nobody waits for them |
 | `src/chat.js`, `src/words.js` | The chat of a room and of a match, and what may be said in it |
 | `src/duel.js` | The fight: strength and speed of the moves, length, how a blow throws a body |
 | `src/brawler.js` | How bodies move, react and fall in a fight |

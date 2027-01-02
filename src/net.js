@@ -1,5 +1,5 @@
 // Online play: one connection to server.mjs, which owns the match.
-let ws = null, on = () => {}, want = null, tries = 0, timer = 0, lastAim = 0;
+let ws = null, on = () => {}, want = null, tries = 0, timer = 0, lastAim = 0, sentAim = '';
 const LAST = 'goli-last', last = { get() { try { const l = JSON.parse(localStorage.getItem(LAST)); return l && Date.now() - l.at < 36e5 * 3 ? l : null; } catch { return null; } }, set(l) { try { localStorage.setItem(LAST, JSON.stringify({ ...l, at: Date.now() })); } catch {} } }; // the last room, also after the browser was closed
 /** The match this browser was in, if it is still going on and the place is empty: {code, name}. */
 export async function unfinished() { const l = last.get(); if (!l) return null; try { const r = await (await fetch(`online?room=${encodeURIComponent(l.code)}&key=${encodeURIComponent(l.key)}`, { cache: 'no-store' })).json(); return r.back ? { code: l.code, name: r.name } : null; } catch { return null; } }
@@ -20,4 +20,5 @@ function open() {
   w.onclose = () => { if (w !== ws || !want) return; if (want.t !== 'join' || ++tries > 15) { want = null; return on({ t: 'no', why: 'The game server cannot be reached' }); } on({ t: 'lost' }); timer = setTimeout(open, Math.min(4000, 500 * tries)); };
 }
 export function leave() { want = null; send({ t: 'leave' }); clearTimeout(timer); const w = ws; ws = null; setTimeout(() => w?.close(), 200); }
-export function aim(a, p, e) { const t = performance.now(); if (t - lastAim < 90) return; lastAim = t; send({ t: 'aim', a, p, e }); }
+/** Shows the others where this player aims. Short numbers, and nothing while the aim stays the same (once a second for who has just come back). */
+export function aim(...v) { const t = performance.now(); if (t - lastAim < 90) return; const [a, p, e] = v.map(x => Math.round(x * 1e4) / 1e4), now = `${a} ${p} ${e}`; if (now === sentAim && t - lastAim < 1000) return; lastAim = t; sentAim = now; send({ t: 'aim', a, p, e }); }

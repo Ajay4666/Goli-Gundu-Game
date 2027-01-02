@@ -75,7 +75,7 @@ export function makeQueue({ begin, send }) {
     const any = Object.values(lines).some(l => l.length); if (any && !clock) clock = setInterval(() => { for (const k in lines) if (lines[k].length) look(k); }, 1000); else if (!any) { clearInterval(clock); clock = 0; }
   }
   function leave(ws) { for (const m in lines) { const i = lines[m].findIndex(q => q.ws === ws); if (i >= 0) { lines[m].splice(i, 1); look(m); return true; } } return false; }
-  return { leave, join(mode, q) { for (const m in lines) for (const o of lines[m].filter(o => o.uid === q.uid || o.ws === q.ws)) { leave(o.ws); if (o.ws !== q.ws) send(o.ws, { t: 'no', why: 'You are looking for a match in another window now' }); } lines[mode].push(q); look(mode); } };
+  return { leave, size: () => Object.values(lines).reduce((n, l) => n + l.length, 0), join(mode, q) { for (const m in lines) for (const o of lines[m].filter(o => o.uid === q.uid || o.ws === q.ws)) { leave(o.ws); if (o.ws !== q.ws) send(o.ws, { t: 'no', why: 'You are looking for a match in another window now' }); } lines[mode].push(q); look(mode); } };
 }
 /** What each player gets for a match. `seats` and the players of G are in the same order. Computer players and those who gave up get nothing. */
 export const results = (G, seats) => seats.flatMap((s, i) => { const p = G.players[i]; if (!s.uid || s.bot || s.cut || p.cut) return []; const won = !G.tie && G.winners.includes(i), broken = p.broke || 0; return [{ uid: s.uid, seat: i, name: s.name, broken, wins: +won, played: 1, points: (won ? WIN : 0) + broken * BREAK + p.score }]; });

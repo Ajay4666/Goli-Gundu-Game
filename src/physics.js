@@ -97,7 +97,7 @@ export function step(balls, dt, onHit, stones, onTouch) {
   }
   if (stones && pebbles(balls, dt, stones, onTouch)) busy = true;
   if (busy) for (let i = 0; i < balls.length; i++) for (let j = i + 1; j < balls.length; j++) {
-    const a = balls[i], b = balls[j]; let dx = b.x - a.x, dz = b.z - a.z, dy = (b.h || 0) - (a.h || 0); const d2 = dx * dx + dz * dz + dy * dy; if (d2 >= 4 * R * R) continue;
+    const a = balls[i], b = balls[j]; let dx = b.x - a.x; if (dx > .41 || dx < -.41) continue; /* more than 2 R: most of them */ let dz = b.z - a.z, dy = (b.h || 0) - (a.h || 0); const d2 = dx * dx + dz * dz + dy * dy; if (d2 >= 4 * R * R) continue;
     const d = Math.sqrt(d2) || 1e-6; dx /= d; dz /= d; dy /= d; const o = (2 * R - d) / 2 + 1e-5; a.x -= dx * o; a.z -= dz * o; b.x += dx * o; b.z += dz * o;
     if (dy) { a.h = Math.max(0, (a.h || 0) - dy * o); b.h = Math.max(0, (b.h || 0) + dy * o); }
     const rel = (a.vx - b.vx) * dx + (a.vz - b.vz) * dz + ((a.vy || 0) - (b.vy || 0)) * dy; if (rel <= 0) continue; const all = len(len(a.vx - b.vx, a.vz - b.vz), (a.vy || 0) - (b.vy || 0));

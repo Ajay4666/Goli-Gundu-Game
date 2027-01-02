@@ -4,7 +4,7 @@ export const COURSE = [0, 1, 2, 1, 0]; // out to the far pit and back
 const POINTS = 10;
 /** The points to win that can be chosen: from, to, in steps of. */
 export const GOAL = [10, 500, 10], goalOf = v => { const [a, b, s] = GOAL; return Math.min(b, Math.max(a, Math.round((+v || 30) / s) * s)); };
-/** 'last' only: the most life one hit can take can be chosen: from, to, in steps of. */
+/** 'last' and 'zone' only: the most life one hit can take can be chosen: from, to, in steps of. */
 export const HIT = [10, 50, 5], hitOf = v => { const [a, b, s] = HIT; return Math.min(b, Math.max(a, Math.round((+v || WORST) / s) * s)); };
 /** Seconds to aim each shot. */
 export const SHOT = 15;
@@ -12,8 +12,8 @@ export const SHOT = 15;
 export const STEEP = 1.4;
 export const MARBLES = 88, CHARACTERS = 62; // how many designs there are to choose from
 export const lineOf = kind => kind === 'pits' ? LINE : FAR;
-/** Both have one hole and the same steps: into the hole, hit a marble from there, back into the hole. 'hole': that gives points, and the target wins. 'last': no points, only the last marble that is not broken wins. */
-export const KINDS = ['hole', 'last'], breaks = G => G.kind !== 'pits';
+/** Both have one hole and the same steps: into the hole, hit a marble from there, back into the hole. 'hole': that gives points, and the target wins. 'last': no points, only the last marble that is not broken wins. 'zone': the same, with a safe zone that closes in. */
+export const KINDS = ['hole', 'last', 'zone'], pointless = k => k === 'last' || k === 'zone', breaks = G => G.kind !== 'pits';
 
 /** Team play: 0 is the red team, 1 the blue one. Without teams everybody is everybody's rival. */
 export const TEAMS = ['Red', 'Blue'], SIZES = [0, 2, 3, 4, 5], ROOM_SIZES = [...SIZES, 10]; // the biggest teams only in rooms
@@ -47,7 +47,7 @@ function weather(G) {
   if (s.rain) { s.wet = round(Math.min(1, s.wet + s.rain * .5)); s.water = round(Math.min(Math.max(s.full, s.water), s.water + s.rain * .22)); } else { s.wet = round(Math.max(0, s.wet - .05)); s.water = round(Math.max(0, s.water - .03)); }
 }
 export function newGame(kind, players, goal = 50, map = 'village', hit = WORST) {
-  const G = { map, teams: players.some(p => p.team != null), kind, players: players.map(p => ({ ...p, score: 0, life: 100, out: false })), balls: [], stones: scatter(kind, map), sky: sky('sun', Math.random() * 6.28), omen: omen(), turn: 0, hits: [], over: false, goal, worst: kind === 'last' ? hitOf(hit) : WORST };
+  const G = { map, teams: players.some(p => p.team != null), kind, players: players.map(p => ({ ...p, score: 0, life: 100, out: false })), balls: [], stones: scatter(kind, map), sky: sky('sun', Math.random() * 6.28), omen: omen(), turn: 0, hits: [], over: false, goal, worst: pointless(kind) ? hitOf(hit) : WORST };
   if (breaks(G)) Object.assign(G, { phase: 'throw', stage: 'throw', duel: [] });
   players.forEach((p, i) => G.balls.push(ball((i - (players.length - 1) / 2) * (players.length > 10 ? .8 : 1.1), lineOf(kind), { id: i, p: i, look: p.look })));
   if (G.teams && kind === 'pits') { const [a, b] = [0, 1].map(t => players.map((_, i) => i).filter(i => players[i].team === t)); G.line = []; for (let i = 0; i < Math.max(a.length, b.length); i++) for (const l of [a, b]) if (l[i] != null) G.line.push(l[i]); } // red and blue by turns
@@ -78,7 +78,7 @@ function ready(G) {
   G.stage = 'hit'; G.duel = inside(G).filter(i => foe(G, i, G.turn)); // others in here too: they must be knocked out first
   b.rest = false;
 }
-/** The most life one hit can take: a perfect one, right in the middle at FULL speed. In 'last' the players choose it (HIT). */
+/** The most life one hit can take: a perfect one, right in the middle at FULL speed. In 'last' and 'zone' the players choose it (HIT). */
 export const WORST = 20, FULL = 24;
 /** Damage from a hit out of the hole: it grows with the speed of the impact, so a shot from far away takes less, and a hit on the side takes less than one in the centre. The first touch of a shot always takes at least 1. */
 export function damage(G, a, b, speed, centre = 1) {
@@ -121,17 +121,31 @@ export function verdict(G, win, rival = null) {
   } else if (p) { p.life = Math.min(100, p.life + BONUS); ev.up = win; }
   ended(G); return ev;
 }
+// ---------- the safe zone of 'zone' ----------
+/** The first rounds are without it, fewer when many play, because their rounds are long (freeRounds). Then: how far it reaches from the hole, a little less after every round, when everybody has had a turn. It stops while it is still wide, because it is only there for those who stay far away.
+ * Who begins a turn outside and does not come inside in the whole turn loses LOSS life, once in a round. Who was inside and rolls out in an attack has the next turn to come back. */
+export const ZONE = [20, 18, 16, 14], LOSS = 10, freeRounds = n => n >= 10 ? 1 : n >= 5 ? 2 : 3;
+export const outOfZone = (G, i = G.turn) => { const b = G.zone?.r && mine(G, i); return !!b && fromHole(b) > G.zone.r + R; };
+/** How many still have a turn in this round. `had`: who had one. So a round is the same for everybody, also when marbles break, come back, or one team has more of them. */
+export const zoneLeft = G => G.players.filter((p, i) => !p.out && !G.zone.had.includes(i)).length;
+function firstZone(G) { G.zone = { r: 0, free: freeRounds(G.players.filter(p => !p.out).length), had: [], n: 0, news: null, last: false, out: false }; }
+/** A turn is over. `news` tells the page what the zone did; a marble it breaks is out, without a fight, because nobody broke it. */
+function zoned(G) {
+  const z = G.zone; if (!z) return; const p = G.players[G.turn], b = mine(G), first = !z.had.includes(G.turn); z.n++; z.news = null; if (first) z.had.push(G.turn);
+  if (b && !p.out && first && z.out && outOfZone(G)) { const d = Math.min(p.life, LOSS); p.life -= d; z.news = { who: G.turn, d, x: b.x, z: b.z, broken: !p.life }; if (!p.life) { p.out = true; G.balls = G.balls.filter(q => q !== b); } }
+  if (!zoneLeft(G)) { z.had = []; if (z.free && --z.free) return; const r = z.r ? ZONE.find(v => v < z.r) : ZONE[0]; if (r) { const starts = !z.r; z.r = r; z.last = r === ZONE.at(-1); z.news = { ...z.news, starts, smaller: !starts }; } }
+}
 /** Nobody has to throw any more: the nearest to the hole begins. */
 function opened(G, ev) {
   const both = inside(G), far = i => G.players[i].out ? 1e9 : fromHole(mine(G, i));
   if (both.some(i => foe(G, i, both[0]))) { // two or more rivals straight into the hole: they all throw again
     if (G.teams) both.splice(0, both.length, ...byTurns([0, 1].map(t => both.filter(i => G.players[i].team === t)).sort((a, b) => b.length - a.length))); G.queue = both; ev.rethrow = [...both]; both.forEach((i, k) => place(G, mine(G, i), (k - (both.length - 1) / 2) * 1.1, FAR)); G.turn = both[0]; return ev;
   }
-  G.phase = 'play'; G.order.sort((i, j) => far(i) - far(j)); G.turn = G.order[0]; ev.order = true; ready(G); return ev;
+  G.phase = 'play'; G.order.sort((i, j) => far(i) - far(j)); G.turn = G.order[0]; ev.order = true; ready(G); if (G.kind === 'zone') firstZone(G); return ev;
 }
 /** The next player's turn. */
 function pass(G) {
-  G.turn = upNext(G); ready(G);
+  zoned(G); if (ended(G)) { if (G.players[G.turn].out) G.turn = G.winners[0]; return; } G.turn = upNext(G); ready(G); if (G.zone) G.zone.out = outOfZone(G);
 }
 /** Who shoots after this player: the next in the order. In team play red and blue take turns, one shooter each, and every team goes round its own players. */
 function upNext(G) {
@@ -161,7 +175,7 @@ function broken(G, fell, won) {
 }
 function settleHole(G) {
   const ev = { sunk: [], again: false, who: G.turn, stage: G.stage, struck: G.struck, points: 0 }, P = G.players, b = mine(G), worth = G.kind === 'hole' ? POINTS : 0;
-  const home = inPit(b, HOLE); if (home) ev.sunk.push(G.turn); G.struck = null;
+  const home = inPit(b, HOLE); if (home) ev.sunk.push(G.turn); G.struck = null; if (G.zone && !outOfZone(G)) G.zone.out = false; // came inside: rolling out again later in this turn costs nothing
   if (G.phase === 'throw') {
     G.queue = G.queue.filter(i => i !== G.turn); if (G.queue.length) { G.turn = G.queue[0]; return ev; } // the next one in the drawn order
     return opened(G, ev);
@@ -176,7 +190,7 @@ function settleHole(G) {
   const won = worth > 0 && points(G, G.turn) >= G.goal; G.fell = [];
   if (broken(G, fell, won)) return ev;
   if (ev.again && !home) G.stage = 'back'; // hit someone: now return (for the points)
-  else if (!ev.again && still.length) { G.turn = still[0]; ev.reply = true; ready(G); } // missed: the marble in the hole answers
+  else if (!ev.again && still.length) { G.turn = still[0]; ev.reply = true; ready(G); if (G.zone) G.zone.out = false; } // missed: the marble in the hole answers
   else if (!ev.again) {
     pass(G);
   } else ready(G);

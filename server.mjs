@@ -7,7 +7,7 @@ import { setCourt, step, launch, MAPS } from './src/physics.js';
 import { PEOPLE } from './src/people.js';
 import { newGame, mine, forAI, sweep, KINDS as GAMES, touched, damage, settle, aimedAt, rivalOf, verdict, goalOf, hitOf, MARBLES, CHARACTERS, SHOT, ROOM_SIZES, leave, STEEP, skip } from './src/rules.js';
 import { QUICK, tidy } from './src/words.js';
-import { think } from './src/ai.js';
+import { makeThinkers } from './thinker.mjs';
 import { makeRanking, makeQueue, whoIs, results, MODES } from './battle.mjs';
 import { newDuel, order, tickDuel, brain, LIMIT } from './src/duel.js';
 const dir = path.dirname(fileURLToPath(import.meta.url)), local = process.argv.includes('--local'), port = +(process.env.PORT || 8000);
@@ -22,7 +22,9 @@ function file(name) {
   if (name === 'index.html') d = Buffer.from(String(d).replace(/(href|src)="(game\.(?:css|js))"/g, (_, a, n) => `${a}="${n}?v=${file(n).tag}"`)); // the page names the version it needs, so a browser can keep the big files until there is a new one
   const f = { t, d, tag: mark(d) }; if (/\.(html|js|css)$/.test(name)) f.br = packed(at, d) || zlib.brotliCompressSync(d, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: name === 'index.html' ? 5 : 9 } }); /* a quarter of the size on the way */ kept.set(name, f); return f;
 }
-const lanIP = () => { const l = Object.entries(os.networkInterfaces()).filter(([n]) => !/^(docker|br-|veth|virbr)/.test(n)).flatMap(([, a]) => a).filter(a => a.family === 'IPv4' && !a.internal); return local ? null : l[0]?.address; };
+let lan = null, lanAt = 0;
+/** The address in the home network. Looked up every 10 seconds at most: it goes out with every change in a room. */
+const lanIP = () => { if (local) return null; if (!lanAt || Date.now() - lanAt > 10000) { lanAt = Date.now(); lan = Object.entries(os.networkInterfaces()).filter(([n]) => !/^(docker|br-|veth|virbr)/.test(n)).flatMap(([, a]) => a).find(a => a.family === 'IPv4' && !a.internal)?.address; } return lan; };
 
 const srv = http.createServer((q, r) => {
   const u = q.url.split('?')[0]; if (u === '/online' && q.url.includes('room=')) { // may this browser go back to its place in a match?
@@ -36,7 +38,7 @@ const srv = http.createServer((q, r) => {
 });
 
 // ---------- rooms ----------
-const ranking = makeRanking(dir), rooms = new Map(), send = (ws, m) => ws?.readyState === 1 && ws.send(JSON.stringify(m)), all = (r, f, but) => r.seats.forEach((s, i) => { if (s.ws && s.ws !== but) send(s.ws, typeof f === 'function' ? f(i) : f); });
+const ranking = makeRanking(dir), ponder = makeThinkers(), rooms = new Map(), send = (ws, m) => ws?.readyState === 1 && ws.send(JSON.stringify(m)), all = (r, f, but) => { const same = typeof f === 'function' ? null : JSON.stringify(f); /* packed once for everybody */ r.seats.forEach((s, i) => { if (s.ws && s.ws !== but) same == null ? send(s.ws, f(i)) : s.ws.readyState === 1 && s.ws.send(same); }); };
 const clean = (v, n) => String(v ?? '').replace(/[^\p{L}\p{M}\p{N} _.-]/gu, '').trim().slice(0, n), num = (v, a, b) => Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : a;
 const live = r => !!r.G && !r.G.over, limit = r => r.size ? r.size * 2 : SEATS, persons = r => r.seats.filter(s => !s.bot), inTeam = (r, t) => persons(r).filter(s => s.team === t).length;
 /** The host is who opened the room, also while they are offline in a match. Somebody else gets it only by asking (see petition), or when the host has no place in the room any more. */
@@ -114,11 +116,15 @@ function start(r) {
 }
 /** The match is over: back to the room. Everybody picks a marble again to say they are ready; those who left lose their place. */
 function finished(r) { if (r.battle) return scored(r); if (r.seats.some(s => s.ws)) r.seats = r.seats.filter(s => s.ws); for (const s of r.seats) s.look = -1; deal(r); if (r.ask) counted(r); lobby(r); }
+// ---------- how many can play at once ----------
+/** Places in all rooms, computer players too (their shots are also worked out here), and who waits for a battle. Then no new room opens; friends still come into a room that is open, and nobody loses a match. */
+const PLAYERS = +(process.env.MAX_PLAYERS || 3000), FULL = 'The server is full. Try again in a few minutes.';
+const full = () => { let n = queue.size(); for (const r of rooms.values()) n += live(r) ? r.seats.length : Math.max(persons(r).length + bots(r), r.size * 2); return n >= PLAYERS; };
 // ---------- online battles: battle.mjs finds the players, the match is one like any other ----------
 /** Seconds for somebody who went away to come back to a battle. */
 const BACK_MS = +(process.env.BACK_MS || 45000), queue = makeQueue({ begin: battle, send });
 function battle(mode, list) {
-  if (rooms.size >= 200) return false; const maps = Object.keys(MAPS), size = MODES[mode], r = { code: newCode(), seats: [], kind: 'hole', goal: 30, hit: 20, map: maps[randomInt(maps.length)], size: size > 1 ? size : 0, teams: 'pick', open: false, battle: mode, bots: 0, time: 'day', G: null, seq: 0 };
+  const maps = Object.keys(MAPS), size = MODES[mode], r = { code: newCode(), seats: [], kind: 'hole', goal: 30, hit: 20, map: maps[randomInt(maps.length)], size: size > 1 ? size : 0, teams: 'pick', open: false, battle: mode, bots: 0, time: 'day', G: null, seq: 0 };
   const mix = [...list]; for (let i = mix.length - 1; i > 0; i--) { const j = randomInt(i + 1); [mix[i], mix[j]] = [mix[j], mix[i]]; }
   mix.forEach((q, i) => { const s = person(r, q, q.ws); s.uid = q.uid; s.team = r.size ? i % 2 : null; r.seats.push(s); }); r.seats.forEach((s, i) => { const q = mix[i]; let v = q.look; for (let k = 0; !free(r, 'look', v, MARBLES, i); k++) v = k; s.look = v; });
   r.boss = r.seats[0].key; rooms.set(r.code, r); for (const s of r.seats) { s.ws.room = r; s.ws.key = s.key; send(s.ws, { t: 'in', code: r.code, key: s.key }); } start(r); return true;
@@ -134,7 +140,7 @@ function away(r, s) { clearTimeout(s.gone); s.gone = setTimeout(() => { if (s.ws
 const fighting = uid => { for (const r of rooms.values()) if (r.battle && live(r)) { const i = r.seats.findIndex(s => s.uid === uid && !s.cut); if (i >= 0) return [r, i]; } return null; };
 async function wantBattle(ws, m) {
   if (!Object.hasOwn(MODES, m.mode) || nameless(m, ws) || ws.asks) return; ws.asks = true; ws.gaveUp = false; let uid = null, why = 'Your login is not valid any more. Log in again.'; try { uid = await whoIs(m.token); } catch { why = 'The login could not be checked. Try again in a moment.'; } ws.asks = false;
-  if (ws.readyState !== 1 || ws.room || ws.gaveUp) return; if (!uid) return send(ws, { t: 'no', why }); const old = fighting(uid); if (old) return takeSeat(...old, ws);
+  if (ws.readyState !== 1 || ws.room || ws.gaveUp) return; if (!uid) return send(ws, { t: 'no', why }); const old = fighting(uid); if (old) return takeSeat(...old, ws); if (full()) return send(ws, { t: 'no', why: FULL });
   queue.join(m.mode, { ws, uid, name: clean(m.name, 14), char: m.char, look: m.look });
 }
 /** Back to the own place in a match. */
@@ -173,12 +179,13 @@ function wish(r, i, m) {
   else if (f.step === 'vote' && i !== f.b && !r.G.players[i].out && f.votes[i] == null) { f.votes[i] = m.yes; tally(r); }
 }
 /** No shot from this player: the match goes on with the next one. */
-function pass(r) { const G = r.G, from = r.seq; setCourt(r.kind, r.map, G.sky); const ev = skip(G); r.seq++; r.begun.clear(); all(r, { t: 'skip', from, seq: r.seq, ev, G }); clock(r, 600); }
+function pass(r) { const G = r.G, from = r.seq; setCourt(r.kind, r.map, G.sky); const ev = skip(G); r.seq++; r.begun.clear(); all(r, { t: 'skip', from, seq: r.seq, ev, G }); if (G.over) { clearTimeout(r.timer); finished(r); } /* the zone broke the last marble but one */ else clock(r, 600); }
 /** A player who is away or takes too long is left out, so the others never wait for ever. Only computer players get their shots from the computer. */
 function clock(r, playing, left) {
   clearTimeout(r.timer); const G = r.G, seq = r.seq; if (G.pend != null) return; /* a fight is on: the match waits */ const here = r.seats.some((s, i) => s.ws && may(G, i)); r.free = Date.now() + playing;
   const all = left ?? playing + (here ? r.seats[G.turn].away ? GONE : TURN + LAG : r.seats[G.turn]?.bot ? Math.min(AWAY, 1500) : AWAY); r.until = Date.now() + all; if (halted(r)) { r.held = all; return; }
-  r.timer = setTimeout(() => { if (r.G !== G || r.seq !== seq || G.over) return; if (!r.seats.some(s => s.ws)) return clock(r, 5000); if (!r.seats[G.turn]?.bot) return pass(r); setCourt(r.kind, r.map, r.G?.sky); const s = think(forAI(G), 1); shot(r, s.a, s.p, s.e, true); }, all);
+  const old = () => r.G !== G || r.seq !== seq || G.over;
+  r.timer = setTimeout(async () => { if (old()) return; if (!r.seats.some(s => s.ws)) return clock(r, 5000); if (!r.seats[G.turn]?.bot) return pass(r); const s = await ponder(r.kind, r.map, G.sky, forAI(G)); if (old() || G.pend != null || halted(r)) return; /* a question stopped the match: the clock asks again after it */ s ? shot(r, s.a, s.p, s.e, true) : pass(r); }, all);
 }
 
 const wss = new WebSocketServer({ server: srv, maxPayload: 4096, verifyClient: ({ origin, req }) => { try { return !origin || new URL(origin).host === req.headers.host; } catch { return false; } } });
@@ -186,10 +193,10 @@ wss.on('connection', ws => {
   let n = 0, wrong = 0; const calm = setInterval(() => { n = 0; if (!ws.live) return ws.terminate(); ws.live = false; ws.ping(); }, 15000); ws.live = true; ws.on('pong', () => { ws.live = true; }); ws.on('error', () => {});
   ws.on('message', d => {
     if (++n > 600) return; let m; try { m = JSON.parse(d); } catch { return; } if (!m || typeof m !== 'object') return; const r = ws.room, me = r ? r.seats.findIndex(s => s.ws === ws) : -1;
-    if (!r && m.t === 'create') { if (rooms.size >= 200) return send(ws, { t: 'no', why: 'The server is full' }); return create(ws, m); }
+    if (!r && m.t === 'create') { if (full()) return send(ws, { t: 'no', why: FULL }); return create(ws, m); }
     if (!r && m.t === 'quick') { // any open room that still waits for players, the fullest first; none: a new open one
       const q = [...rooms.values()].filter(q => q.open && !live(q) && !q.outs?.has(m.key) && q.seats.some(s => s.ws) && q.seats.filter(s => s.ws).length < limit(q)).sort((a, b) => b.seats.filter(s => s.ws).length - a.seats.filter(s => s.ws).length)[0];
-      if (q) return enter(q, m, ws); if (rooms.size >= 200) return send(ws, { t: 'no', why: 'The server is full' }); return create(ws, { ...m, open: true });
+      if (q) return enter(q, m, ws); if (full()) return send(ws, { t: 'no', why: FULL }); return create(ws, { ...m, open: true });
     }
     if (!r && m.t === 'battle') return void wantBattle(ws, m);
     if (!r && m.t === 'leave') { ws.gaveUp = true; return void queue.leave(ws); }
