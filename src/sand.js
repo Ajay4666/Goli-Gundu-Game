@@ -1,7 +1,7 @@
 // The sand. Marbles, fingers and feet press into a height picture kept on the graphics card,
 // and the ground reads it back as grooves and small ridges.
 import * as THREE from 'three';
-import { height } from './physics.js';
+import { height, HOLE } from './physics.js';
 import { AIR, LANE, PARS } from './wind.js';
 import { noise } from './look.js';
 import { DRY } from './night.js';
@@ -11,7 +11,7 @@ const SIZE = 52, PX = 2560;
 const TINTS = { bazaar: ['#8f7a68', '#b39a82', '#6b625c', 0, 0], amazon: ['#6f4e33', '#94704b', '#5b7a35', .92, 0], village: ['#cc9d6f', '#e6bf90', '#b98a55', 0, 0], beach: ['#d2b083', '#efd9ae', '#d9c08c', .5, 1], tea: ['#bf8a5e', '#dcae80', '#a98a52', .3, 0], school: ['#bd9468', '#dcb98c', '#7f8a45', .85, 0] };
 export class Sand {
   constructor(renderer) {
-    this.r = renderer; this.queue = []; this.tints = { uA: { value: new THREE.Color() }, uB: { value: new THREE.Color() }, uF: { value: new THREE.Color() }, uN: { value: new THREE.Vector2() }, uRoad: { value: 0 } }; this.tint('village');
+    this.r = renderer; this.queue = []; this.tints = { uA: { value: new THREE.Color() }, uB: { value: new THREE.Color() }, uF: { value: new THREE.Color() }, uN: { value: new THREE.Vector2() }, uRoad: { value: 0 }, uHole: { value: new THREE.Vector2(0, -8) } }; this.tint('village');
     this.rt = new THREE.WebGLRenderTarget(PX, PX, { type: THREE.HalfFloatType, format: THREE.RedFormat, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
     this.cam = new THREE.OrthographicCamera(-SIZE / 2, SIZE / 2, SIZE / 2, -SIZE / 2, -1, 1); this.scene = new THREE.Scene();
     const mat = rim => new THREE.ShaderMaterial({
@@ -45,14 +45,17 @@ export class Sand {
     for (let j = 0; j < N - 1; j++) for (let i = 0; i < N - 1; i++) { const q = j * N + i; idx.push(q, q + N, q + 1, q + 1, q + N, q + N + 1); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(idx); return g;
   }
-  shape() { const g = this.whole, p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, height(p.getX(i), p.getZ(i))); p.needsUpdate = true; g.computeVertexNormals(); const B = new THREE.Box3(), v = new THREE.Vector3(); for (const o of this.mesh.children) { B.makeEmpty(); for (const i of o.geometry.index.array) B.expandByPoint(v.fromBufferAttribute(p, i)); B.getBoundingSphere(o.geometry.boundingSphere); o.geometry.setAttribute('normal', g.attributes.normal); } }
+  /** The hole is somewhere else now: only the ground near the old and the new place changes. */
+  dig(x, z) { const g = this.whole, p = g.attributes.position; this.uHole(); for (let i = 0; i < p.count; i++) { const a = p.getX(i), b = p.getZ(i); if (Math.hypot(a - x, b - z) < 2 || Math.hypot(a - HOLE.x, b - HOLE.z) < 2) p.setY(i, height(a, b)); } p.needsUpdate = true; g.computeVertexNormals(); }
+  uHole() { this.tints.uHole.value.set(HOLE.x, HOLE.z); }
+  shape() { this.uHole(); const g = this.whole, p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, height(p.getX(i), p.getZ(i))); p.needsUpdate = true; g.computeVertexNormals(); const B = new THREE.Box3(), v = new THREE.Vector3(); for (const o of this.mesh.children) { B.makeEmpty(); for (const i of o.geometry.index.array) B.expandByPoint(v.fromBufferAttribute(p, i)); B.getBoundingSphere(o.geometry.boundingSphere); o.geometry.setAttribute('normal', g.attributes.normal); } }
   material() {
     const m = new THREE.MeshLambertMaterial({ color: '#ffffff' });
     m.onBeforeCompile = s => {
       Object.assign(s.uniforms, this.tints, AIR); s.uniforms.tH = { value: this.rt.texture }; [s.uniforms.tN, s.uniforms.tG] = noise().map(value => ({ value }));
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=(modelMatrix*vec4(position,1.)).xyz;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-        varying vec3 vW; ${PARS} ${LANE} uniform sampler2D tH, tN, tG, tMir, tMirS; uniform float uMir, uRoad; uniform mat4 mMir; uniform vec3 uA, uB, uF; uniform vec2 uN;
+        varying vec3 vW; ${PARS} ${LANE} uniform sampler2D tH, tN, tG, tMir, tMirS; uniform float uMir, uRoad; uniform mat4 mMir; uniform vec3 uA, uB, uF; uniform vec2 uN, uHole;
         float tr(vec2 p){vec2 u=vec2(p.x,-p.y)/${SIZE}.+.5; vec2 e=smoothstep(vec2(.5),vec2(.47),abs(u-.5)); return texture2D(tH,u).r*e.x*e.y;}
         /* a small stone pressed into the ground: xy how it leans, z how much of it is here, w its colour */
         vec4 grit(vec2 q,float many){ vec2 c=floor(q), f=fract(q)-.5; vec4 h=fract(sin(vec4(dot(c,vec2(12.99,78.23)),dot(c,vec2(39.3,11.1)),dot(c,vec2(73.1,52.2)),dot(c,vec2(26.7,93.7))))*43758.5); if(h.x>many) return vec4(0.,0.,0.,h.w); f-=(h.yz-.5)*.52; f*=mat2(1.,h.w*.5,-h.w*.5,1.25); float r=.07+.15*h.w*h.w, d=length(f)/r; return vec4(f/r*min(1.,d)*smoothstep(1.15,.9,d),1.-smoothstep(.86,1.04,d),h.w)+vec4(0.,0.,-.6*smoothstep(1.5,1.,length(f+vec2(-.035,-.014))/r)*step(1.04,d),0.); }
@@ -63,7 +66,7 @@ export class Sand {
         vec4 g=texture2D(tN,P*.2265); col*=1.+(g.g-.5)*.42*near_; col=mix(col,vec3(.93,.80,.62),g.b*.3*near_); col=mix(col,vec3(.22,.12,.07),g.a*.55*near_);
         vec4 st1=vec4(0.), st2=vec4(0.); if(dist_<26.){ float n2=1.-smoothstep(4.,15.,dist_), keep=smoothstep(-.02,0.,T)*step(-.1,vW.y); vec4 f=texture2D(tN,vec2(P.x*.8-P.y*.6,P.x*.6+P.y*.8)*.93); col*=1.+((f.g-.5)*.34+(f.r-.5)*.30)*n2; col=mix(col,vec3(.96,.86,.70),f.b*.35*n2); col=mix(col,vec3(.20,.12,.08),f.a*.5*n2);
           float fr=(1.-smoothstep(16.,26.,dist_))*keep; st1=grit(P*2.6+.3,.16+.2*mid)*fr; if(dist_<15.) st2=grit(P*6.1,.34*mid+.08)*fr*(1.-smoothstep(7.,15.,dist_)); for(int i=0;i<2;i++){ vec4 q=i==0?st1:st2; col=mix(col,mix(uA*.55,mix(vec3(.42,.38,.35),uB,.35),fract(q.w*7.3))*(.75+.5*f.g),max(q.z,0.)*.85); col*=1.+min(q.z,0.)*.75; } }
-        col*=1.+clamp(T*7.,-.42,.2); float pit=smoothstep(-.06,-.34,vW.y)*step(length(P),14.); col*=1.-pit*.45; if(uN.y>0.){ float wet=smoothstep(-.18,-.62,vW.y)*step(P.y,-26.); col*=mix(vec3(1.),vec3(.52,.50,.50),wet); }
+        col*=1.+clamp(T*7.,-.42,.2); float pit=smoothstep(-.06,-.34,vW.y)*max(step(length(P),14.),step(distance(P,uHole),1.5)); col*=1.-pit*.45; if(uN.y>0.){ float wet=smoothstep(-.18,-.62,vW.y)*step(P.y,-26.); col*=mix(vec3(1.),vec3(.52,.50,.50),wet); }
         { vec2 W=P*.0052-uWd*uWp*.00012; col*=1.-lane(P)*(.10+.30*uCloud)*(1.-uCloud*.75)*smoothstep(.50,.66,texture2D(tN,W).r); } // shadows of the clouds creep over the ground, too slowly to see
         if(uSnd>.01){ vec2 a=vec2(dot(P,uWd),dot(P,vec2(-uWd.y,uWd.x))); float s1=texture2D(tN,vec2(a.x*.028-uWp*.21,a.y*.17+.02*sin(a.x*.5))).r, s2=texture2D(tN,vec2(a.x*.016-uWp*.13,a.y*.07+.4)).r; col=mix(col,uB*1.16,.72*uSnd*smoothstep(.24,.42,s1*s2)*(1.-pit)); } // sand running over the sand
         float road=0.; if(uRoad>.5){ /* the bazaar: tar, a kerb, and stone slabs up to the houses */

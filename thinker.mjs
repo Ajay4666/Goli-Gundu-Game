@@ -2,7 +2,7 @@
 import { Worker, isMainThread, parentPort } from 'worker_threads';
 import { setCourt } from './src/physics.js';
 import { think } from './src/ai.js';
-if (!isMainThread) parentPort?.on('message', ({ id, kind, map, sky, game, ms }) => { setCourt(kind, map, sky); parentPort.postMessage({ id, shot: think(game, 1, ms) }); });
+if (!isMainThread) parentPort?.on('message', ({ id, kind, map, sky, game, ms }) => { setCourt(kind, map, sky, kind === 'move' ? game.pit : null); parentPort.postMessage({ id, shot: think(game, 1, ms) }); });
 
 /** ponder(kind, map, sky, game) gives the shot of a computer player. With many waiting each one thinks for a shorter time, so the matches never wait long. */
 export function makeThinkers(n = +(process.env.THINKERS || 2)) {

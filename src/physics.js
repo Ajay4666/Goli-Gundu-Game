@@ -5,7 +5,9 @@ export const R = .2, LINE = 8, EDGE = 18, PIT_R = .66, PIT_D = .4, VMAX = 21;
 export const PITS = [{ x: 0, z: 3 }, { x: 0, z: -1.2 }, { x: 0, z: -5.4 }];
 export const ROLL = 4.6;
 // One-hole game: thrown from FAR to HOLE. That stretch stands for 30 metres.
-export const HOLE = { x: 0, z: -8, r: .95 }, FAR = 14, METRES = 30 / (FAR - HOLE.z);
+// HOLE is where the hole is now: in 'Moving hole' it changes (setHole), in all other games it stays at HOME. One server plays many matches, so setCourt comes before everything that asks for it.
+export const HOME = { x: 0, z: -8 }, HOLE = { ...HOME, r: .95 }, FAR = 14, METRES = 30 / (FAR - HOME.z);
+export const setHole = h => { HOLE.x = (h || HOME).x; HOLE.z = (h || HOME).z; };
 const GRAV = 21, DRAG = .3;
 // Browsers may round Math.sin and Math.hypot differently in the last digit, and after a few knocks two screens would show
 // different places. These use only operations that are exact everywhere.
@@ -27,7 +29,14 @@ export const THROW = .42; // usual angle of the opening throw, in radians
 export const vmax = () => long ? 26 : VMAX;
 /** The weather changes how the ground rolls: wet 0..1, and how full of rain water the holes are, 0..1. */
 export const setSky = s => { wet = s?.wet || 0; water = s?.water || 0; };
-export const setCourt = (kind, where, sky) => { setSky(sky); map = MAPS[where] || MAPS.village; long = kind !== 'pits'; pits = long ? [HOLE] : PITS; };
+export const setCourt = (kind, where, sky, hole) => { setSky(sky); setHole(hole); map = MAPS[where] || MAPS.village; long = kind !== 'pits'; pits = long ? [HOLE] : PITS; };
+/** A new place for the hole: 5 to 9 away from the old one (7 to 12 m), in any direction, but not on a marble or at something solid, and not farther from the middle of the marbles than now. So it gets everywhere in a match but never runs away from everybody: with any place on the court a match with 10 players took four times as many shots. */
+export function otherPlace(balls, name) {
+  const n = balls.length || 1, cx = balls.reduce((q, b) => q + b.x, 0) / n, cz = balls.reduce((q, b) => q + b.z, 0) / n, now = len(HOLE.x - cx, HOLE.z - cz) + 1; let best = null, room = -1e9; for (let i = 0; i < 400; i++) {
+    const x = Math.round((Math.random() * 2 - 1) * 1300) / 100, z = Math.round((Math.random() * 31 - 19) * 100) / 100, far = len(x - HOLE.x, z - HOLE.z), free = Math.min(far - 5, 9 - far, now - len(x - cx, z - cz), ...balls.map(b => len(x - b.x, z - b.z) - 2.6), ...MAPS[name || 'village'].solid.map(([a, b, r]) => len(x - a, z - b) - r - 3)); if (free >= 0) return { x, z }; if (free > room) { room = free; best = { x, z }; }
+  }
+  return best;
+}
 /** How far a point is outside the playing area (0 or less: inside). */
 export const outside = (x, z) => long ? Math.max(Math.abs(x) - 18, -25 - z, z - 23) : len(x, z) - EDGE;
 export const activePits = () => pits;

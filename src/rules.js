@@ -1,6 +1,6 @@
 // Whose turn it is, what counts and who wins. No graphics here either.
 import { KING, party, startParty, partyTurn, partyLeft, afterBoss, gift, newBoxes } from './party.js';
-import { R, big, LINE, PITS, PIT_R, inPit, ball, HOLE, FAR, scatter } from './physics.js';
+import { R, big, LINE, PITS, PIT_R, inPit, ball, HOLE, HOME, FAR, scatter, setHole, otherPlace } from './physics.js';
 export const COURSE = [0, 1, 2, 1, 0]; // out to the far pit and back
 const POINTS = 10;
 /** The points to win that can be chosen: from, to, in steps of. */
@@ -15,8 +15,8 @@ export const SHOT = 15;
 export const STEEP = 1.4;
 export const MARBLES = 88, CHARACTERS = 62; // how many designs there are to choose from
 export const lineOf = kind => kind === 'pits' ? LINE : FAR;
-/** Both have one hole and the same steps: into the hole, hit a marble from there, back into the hole. 'hole': that gives points, and the target wins. 'last': no points, only the last marble that is not broken wins. 'zone': the same, with a safe zone that closes in. 'box': like 'last', with surprise boxes on the ground. The others (party.js) are played without the hole. */
-export const KINDS = ['hole', 'last', 'zone', 'box', 'bomb', 'zombie', 'king', 'boss'], hurts = k => k === 'last' || k === 'zone' || k === 'box', pointless = k => hurts(k) || party(k), breaks = G => G.kind !== 'pits';
+/** Both have one hole and the same steps: into the hole, hit a marble from there, back into the hole. 'hole': that gives points, and the target wins. 'last': no points, only the last marble that is not broken wins. 'zone': the same, with a safe zone that closes in. 'box': like 'last', with surprise boxes on the ground. 'move': like 'hole', but when the marble of an attack comes out of the hole, the hole jumps to another place, and the points are there. The others (party.js) are played without the hole. */
+export const KINDS = ['hole', 'move', 'last', 'zone', 'box', 'bomb', 'zombie', 'king', 'boss'], hurts = k => k === 'last' || k === 'zone' || k === 'box', pointless = k => hurts(k) || party(k), scores = k => k === 'hole' || k === 'move', breaks = G => G.kind !== 'pits';
 
 /** Team play: 0 is the red team, 1 the blue one. Without teams everybody is everybody's rival. */
 export const TEAMS = ['Red', 'Blue'], SIZES = [0, 2, 3, 4, 5], ROOM_SIZES = [...SIZES, 10]; // the biggest teams only in rooms
@@ -56,13 +56,13 @@ export function newGame(kind, players, goal = 50, map = 'village', hit = 0) {
   players.forEach((p, i) => G.balls.push(ball((i - (players.length - 1) / 2) * (players.length > 10 ? .8 : 1.1), lineOf(kind), { id: i, p: i, look: p.look })));
   if (G.teams && kind === 'pits') { const [a, b] = [0, 1].map(t => players.map((_, i) => i).filter(i => players[i].team === t)); G.line = []; for (let i = 0; i < Math.max(a.length, b.length); i++) for (const l of [a, b]) if (l[i] != null) G.line.push(l[i]); } // red and blue by turns
   if (breaks(G)) { G.order = drawLots(players); G.queue = [...G.order]; G.turn = G.queue[0]; }
-  if (party(kind)) startParty(G); if (kind === 'box') newBoxes(G, 3);
+  if (kind === 'move') G.hole = { ...HOME }; if (party(kind)) startParty(G); if (kind === 'box') newBoxes(G, 3);
   return G;
 }
 export const mine = (G, i = G.turn) => G.balls.find(b => b.p === i);
 export const target = (G, i = G.turn) => COURSE[Math.min(G.players[i].score, COURSE.length - 1)];
 /** The view of the game that ai.js expects. */
-export const forAI = (G, me = G.turn) => ({ balls: G.balls, me: G.balls.indexOf(mine(G, me)), kind: G.kind, pit: breaks(G) ? HOLE : PITS[target(G)], stage: G.stage, life: G.balls.map(b => G.players[b.p]?.life ?? 100), lob: G.stage === 'throw', duel: (G.duel || []).map(i => G.balls.indexOf(mine(G, i))), foes: G.balls.map((b, i) => i).filter(i => G.balls[i].p >= 0 && foe(G, G.balls[i].p, me)), ...(party(G.kind) ? { free: true, sick: G.kind === 'zombie', flee: afraid(G, me).map(i => G.balls.indexOf(mine(G, i))), prize: G.kings ? G.balls.indexOf(mine(G, G.kings[1 - G.players[me].team])) : -1 } : {}), bonus: G.balls.map((b, i) => i).filter(i => G.balls[i].p >= 0 && foe(G, G.balls[i].p, me) && !G.hits.includes(G.balls[i].p)) });
+export const forAI = (G, me = G.turn) => ({ balls: G.balls, me: G.balls.indexOf(mine(G, me)), kind: G.kind, pit: breaks(G) ? { ...(G.hole || HOME), r: HOLE.r } : PITS[target(G)], stage: G.stage, life: G.balls.map(b => G.players[b.p]?.life ?? 100), lob: G.stage === 'throw', duel: (G.duel || []).map(i => G.balls.indexOf(mine(G, i))), foes: G.balls.map((b, i) => i).filter(i => G.balls[i].p >= 0 && foe(G, G.balls[i].p, me)), ...(party(G.kind) ? { free: true, sick: G.kind === 'zombie', flee: afraid(G, me).map(i => G.balls.indexOf(mine(G, i))), prize: G.kings ? G.balls.indexOf(mine(G, G.kings[1 - G.players[me].team])) : -1 } : {}), bonus: G.balls.map((b, i) => i).filter(i => G.balls[i].p >= 0 && foe(G, G.balls[i].p, me) && !G.hits.includes(G.balls[i].p)) });
 
 /** Whose marbles this player has to keep away from: the bomb, or the zombies. Empty: attack. */
 const afraid = (G, me) => G.bomb ? G.bomb.who === me ? [] : [G.bomb.who] : G.kind === 'zombie' && !G.players[me].zombie ? G.players.map((_, i) => i).filter(i => G.players[i].zombie && !G.players[i].out) : [];
@@ -86,6 +86,8 @@ function ready(G) {
   G.stage = 'hit'; G.duel = inside(G).filter(i => foe(G, i, G.turn)); // others in here too: they must be knocked out first
   b.rest = false;
 }
+/** 'move': the hole closes and opens in another place. Not where a marble lies, or where the one that just broke may come back. */
+function jump(G) { const g = G.players[G.pend]?.grave; G.hole = otherPlace(g ? [...G.balls, { x: g[0], z: g[1] }] : G.balls, G.map); setHole(G.hole); if (G.stones) G.stones = G.stones.filter(s => Math.hypot(s[0] - HOLE.x, s[1] - HOLE.z) > 1.7); }
 /** The most life one hit can take: a perfect one, right in the middle at FULL speed. In 'last' and 'zone' the players choose it (HIT). */
 export const WORST = 20, FULL = 24;
 /** Damage from a hit out of the hole: it grows with the speed of the impact, so a shot from far away takes less, and a hit on the side takes less than one in the centre. The first touch of a shot always takes at least 1. */
@@ -165,9 +167,13 @@ function upNext(G) {
 }
 /** A player who went away is taken out of the match, marble and all. Everybody else goes on; the last one, or the last team, wins. */
 export function leave(G, i) {
-  const p = G.players[i]; if (!p || p.cut || G.over) return; p.out = p.cut = true; p.life = 0; G.balls = G.balls.filter(b => b.p !== i); G.duel &&= G.duel.filter(q => q !== i); if (G.queue) G.queue = G.queue.filter(q => q !== i);
+  const p = G.players[i]; if (!p || p.cut || G.over) return; const was = mine(G, i); if (!p.out && was) p.gone = { life: p.life, x: was.x, z: was.z, throws: G.phase === 'throw' && G.queue.includes(i) }; p.out = p.cut = true; p.life = 0; G.balls = G.balls.filter(b => b.p !== i); G.duel &&= G.duel.filter(q => q !== i); if (G.queue) G.queue = G.queue.filter(q => q !== i);
   if (party(G.kind)) return partyLeft(G, i); if (ended(G)) { if (G.turn === i) G.turn = G.winners[0]; return; } if (G.phase === 'throw') { if (!G.queue.length) opened(G, {}); else if (G.turn === i) G.turn = G.queue[0]; return; }
   if (G.turn === i) { if (breaks(G)) pass(G); else following(G); }
+}
+/** A player who was taken out may play again: the marble lies where it was, with the life it had, and their turn comes in the old order. Whose marble was broken before only watches. */
+export function comeBack(G, i) {
+  const p = G.players[i], g = p?.gone; if (!p?.cut || G.over) return; p.cut = false; if (!g) return; delete p.gone; p.out = false; p.life = g.life; const b = ball(g.x, g.z, { id: i, p: i, look: p.look }); G.balls.push(b); place(G, b, g.x, g.z); if (g.throws && G.phase === 'throw') G.queue.push(i);
 }
 /** Three pits: who is next. */
 function following(G) { const l = G.line || G.players.map((_, i) => i); do G.turn = l[(l.indexOf(G.turn) + 1) % l.length]; while (G.players[G.turn].out); G.hits = []; }
@@ -184,7 +190,7 @@ function broken(G, fell, won) {
   if (ended(G)) return true; if (won) { G.over = true; G.winners = side(G, G.turn); } return won;
 }
 function settleHole(G) {
-  const ev = { sunk: [], again: false, who: G.turn, stage: G.stage, struck: G.struck, points: 0 }, P = G.players, b = mine(G), worth = G.kind === 'hole' ? POINTS : 0;
+  const ev = { sunk: [], again: false, who: G.turn, stage: G.stage, struck: G.struck, points: 0 }, P = G.players, b = mine(G), worth = scores(G.kind) ? POINTS : 0;
   const home = inPit(b, HOLE); if (home) ev.sunk.push(G.turn); G.struck = null; if (G.zone && !outOfZone(G)) G.zone.out = false; // came inside: rolling out again later in this turn costs nothing
   if (G.phase === 'throw') {
     G.queue = G.queue.filter(i => i !== G.turn); if (G.queue.length) { G.turn = G.queue[0]; return ev; } // the next one in the drawn order
@@ -200,6 +206,7 @@ function settleHole(G) {
   const won = worth > 0 && points(G, G.turn) >= G.goal; G.fell = [];
   const spent = capped(G) && ev.struck != null && (G.blows = (G.blows || 0) + 1) >= MOST;
   if (broken(G, fell, won)) return ev;
+  if (G.hole && ev.stage === 'hit' && !home && (ev.again || !still.length)) jump(G); // the marble came out of the hole. In a hole fight it stays for the answer of the other one
   if (spent && ev.again && G.pend == null) { ev.again = false; ev.spent = true; pass(G); } // with a question about a fight the turn ends after it (see verdict)
   else if (ev.again && !home) G.stage = 'back'; // hit someone: now return (for the points)
   else if (!ev.again && still.length) { G.turn = still[0]; G.blows = 0; ev.reply = true; ready(G); if (G.zone) G.zone.out = false; } // missed: the marble in the hole answers

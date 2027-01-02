@@ -49,7 +49,9 @@ export function makeWeather(scene, world, sand, { phone = false, calm = false } 
   return {
     now, get gust() { return gust; },
     /** Another court, or another match: the weather is there at once. */
-    settle(s, pits) { Object.assign(now, want(s)); last = s.k === 'wind' ? '' : s.k; if (s.k !== 'wind') left = 0; const a = s.dir; AIR.uWd.value.set(Math.cos(a), Math.sin(a)); for (const o of pools) { scene.remove(o); o.geometry.dispose(); } bottom = pits.map(p => height(p.x, p.z)); pools = pits.map(p => { const o = new THREE.Mesh(new THREE.CircleGeometry((p.r || .66) * .97, 40).rotateX(-Math.PI / 2), wm); o.position.set(p.x, -9, p.z); o.renderOrder = 3; o.visible = false; scene.add(dry(o)); return o; }); },
+    settle(s, pits) { Object.assign(now, want(s)); last = s.k === 'wind' ? '' : s.k; if (s.k !== 'wind') left = 0; const a = s.dir; AIR.uWd.value.set(Math.cos(a), Math.sin(a)); this.holes(pits); },
+    /** Where rain water can lie: the holes. */
+    holes(pits) { for (const o of pools) { scene.remove(o); o.geometry.dispose(); } bottom = pits.map(p => height(p.x, p.z)); pools = pits.map(p => { const o = new THREE.Mesh(new THREE.CircleGeometry((p.r || .66) * .97, 40).rotateX(-Math.PI / 2), wm); o.position.set(p.x, -9, p.z); o.renderOrder = 3; o.visible = false; scene.add(dry(o)); return o; }); },
     onThunder(f) { heard = f; },
     /** A marble falls into the water of a hole. */
     splash(x, z, v) { const y = pools[0]?.position.y ?? 0; pool.hit.value.set(x, z, 0, clamp(.3 + v / 9, .3, 1)); for (let i = 0, n = Math.min(30, 6 + v * 3 | 0); i < n; i++) { const j = spray.i = (spray.i + 1) % N, a = Math.random() * 6.283, q = rnd(.3, .9 + v * .12); spray.p.set([x + Math.cos(a) * .15, y + .02, z + Math.sin(a) * .15], j * 3); spray.v[j] = [Math.cos(a) * q, rnd(1.2, 2.2 + v * .22), Math.sin(a) * q]; } spray.live = true; },

@@ -6,7 +6,7 @@ import http from 'http'; import zlib from 'zlib'; import fs from 'fs'; import os
 import { setCourt, step, launch, MAPS } from './src/physics.js';
 import { PEOPLE } from './src/people.js';
 import { party, fits } from './src/party.js';
-import { newGame, mine, forAI, sweep, KINDS as GAMES, touched, damage, settle, aimedAt, rivalOf, verdict, goalOf, hitOf, hitFor, MARBLES, CHARACTERS, SHOT, ROOM_SIZES, leave, STEEP, skip } from './src/rules.js';
+import { newGame, mine, forAI, sweep, KINDS as GAMES, touched, damage, settle, aimedAt, rivalOf, verdict, goalOf, hitOf, hitFor, MARBLES, CHARACTERS, SHOT, ROOM_SIZES, leave, comeBack, STEEP, skip } from './src/rules.js';
 import { QUICK, tidy } from './src/words.js';
 import { makeThinkers } from './thinker.mjs';
 import { makeRanking, makeQueue, whoIs, results, MODES } from './battle.mjs';
@@ -71,11 +71,11 @@ function person(r, m, ws) { // a free name and character; the marble is picked i
 function sit(r, i, ws) { ws.room = r; ws.key = r.seats[i].key; send(ws, { t: 'in', code: r.code, key: ws.key }); lobby(r); }
 function gone(r) { if (r.seats.some(s => s.ws)) return; clearTimeout(r.end); r.end = setTimeout(() => { if (!r.seats.some(s => s.ws)) { clearTimeout(r.timer); bell(r); clearInterval(r.ring); clearTimeout(r.askEnd); rooms.delete(r.code); } }, 120000); }
 
-// ---------- questions to the others: may the host remove a player, may somebody else be the host ----------
+// ---------- questions to the others: may the host remove a player, may somebody else be the host, may a removed player come back ----------
 const ASK = +(process.env.ASK_MS || 15000), told = (r, title, text = '') => all(r, { t: 'told', title, text }), seatOf = (r, key) => r.seats.findIndex(s => s.key && s.key === key);
 /** Who answers: a host who is here decides about their own place; otherwise everybody who is online, except who asks and who it is about. */
-function voters(r) { const a = r.ask, h = host(r); if (a.kind !== 'kick' && r.seats[h]?.ws) return [h]; return r.seats.map((s, i) => i).filter(i => r.seats[i].ws && r.seats[i].key !== a.by && (a.kind !== 'kick' || r.seats[i].key !== a.who)); }
-const asked = r => { const a = r.ask; if (!a) return null; const v = voters(r); return { id: a.id, kind: a.kind, on: a.on, by: seatOf(r, a.by), who: seatOf(r, a.who), voters: v, votes: v.map(i => a.votes[r.seats[i].key] ?? null), ms: Math.max(0, a.end - Date.now()), of: ASK }; };
+function voters(r) { const a = r.ask, h = host(r); if (a.kind !== 'kick' && r.seats[h]?.ws) return [h]; return r.seats.map((s, i) => i).filter(i => r.seats[i].ws && !r.seats[i].cut && !r.seats[i].wait && r.seats[i].key !== a.by && (a.kind !== 'kick' || r.seats[i].key !== a.who)); }
+const asked = r => { const a = r.ask; if (!a) return null; const v = voters(r); return { id: a.id, kind: a.kind, on: a.on, by: seatOf(r, a.by), who: seatOf(r, a.who), voters: v, votes: v.map(i => a.votes[r.seats[i].key] ?? null), ms: Math.max(0, a.end - Date.now()), of: a.of || ASK }; };
 /** While the others vote about somebody the match stands still: no clock runs and nobody shoots. A shot that was already on its way still counts. */
 const halted = r => r.ask?.kind === 'kick' && live(r), frozen = r => halted(r) && Date.now() - r.ask.at > 700;
 function petition(r, me, m) {
@@ -85,20 +85,32 @@ function petition(r, me, m) {
   if (r.ask) return send(own.ws, { t: 'note', text: 'Another question is still open. Wait a moment.' }); const k = m.kind + own.key + s.key + !!r.seats[h]?.ws; /* a no from the host does not count when the others answer */ if (Date.now() < (r.no?.[k] || 0)) return send(own.ws, { t: 'note', text: 'They said no just now. Try again in half a minute.' });
   r.ask = { id: randomUUID(), kind: m.kind, on: m.kind === 'kick' && !!s.ws, by: own.key, who: s.key, votes: {}, at: Date.now(), end: Date.now() + ASK, k }; if (halted(r)) { r.held = Math.max(0, r.until - Date.now()); clearTimeout(r.timer); } clearTimeout(r.askEnd); r.askEnd = setTimeout(() => counted(r, true), ASK); counted(r);
 }
+/** Somebody who was removed is here again with the room code: the host is asked whether they may play (if the host is away, the others). One question at a time; until then they only watch. */
+const refused = (r, name) => Date.now() < (r.no?.['back' + name.toLowerCase()] || 0), NOT_YET = 'The host said no just now. Ask again in half a minute.';
+function knock(r) {
+  if (r.ask) return; const s = r.seats.find(s => s.wait && s.ws); if (!s) return; const of = ASK * 2;
+  r.ask = { id: randomUUID(), kind: 'back', by: s.key, who: s.key, votes: {}, at: Date.now(), end: Date.now() + of, of, k: 'back' + s.name.toLowerCase() }; clearTimeout(r.askEnd); r.askEnd = setTimeout(() => counted(r, true), of); counted(r);
+}
+/** They may: at a moment when no marble rolls and nobody fights they get their marble back. */
+function welcome(r, s) {
+  const i = r.seats.indexOf(s), G = r.G; if (i < 0 || !s.cut || !live(r)) return; if (r.brawl || r.duel || G.pend != null || Date.now() < r.free) return void setTimeout(() => welcome(r, s), 250);
+  s.cut = false; if (!G.players[i].cut) return lobby(r); /* was not out yet */ comeBack(G, i); all(r, { t: 'gone', i, seq: r.seq, now: G }); told(r, `${s.name} plays again`, G.players[i].out ? 'Their marble was broken, so they watch this match' : 'Their marble is back where it was'); lobby(r);
+}
 /** Looks at the answers after every change: enough of them, or the time is up. */
 function counted(r, late = false) {
   const a = r.ask; if (!a) return; const by = r.seats[seatOf(r, a.by)], who = r.seats[seatOf(r, a.who)], stop = () => { const was = halted(r); clearTimeout(r.askEnd); r.ask = null; if (was && r.G.pend == null) clock(r, Math.max(0, r.free - Date.now()), r.held); }; // the clock goes on where it stood
-  if (!by?.ws || !who || (a.kind === 'kick' && (!live(r) || (who.ws && !a.on)))) { stop(); if (a.kind === 'kick' && who?.ws && live(r)) told(r, `${who.name} is back`, 'Nobody is removed'); return lobby(r); }
+  if (!by?.ws || !who || (a.kind === 'kick' && (!live(r) || (who.ws && !a.on)))) { stop(); if (a.kind === 'kick' && who?.ws && live(r)) told(r, `${who.name} is back`, 'Nobody is removed'); lobby(r); return knock(r); }
   const v = voters(r), said = v.map(i => a.votes[r.seats[i].key]), yes = said.filter(x => x === true).length, no = said.filter(x => x === false).length;
-  if ((!v.length && !(a.on && who.ws)) || (v.length && yes > v.length / 2) || (late && yes > no)) { /* more than half of all ends it at once; when the time is over the votes given so far decide */ stop(); if (a.kind === 'host') { r.boss = by.key; told(r, `${by.name} is the host now`); } else { who.cut = true; who.key = null; const ws = who.ws; if (ws) { drop(ws); send(ws, { t: 'no', why: 'The other players voted you out of this match. You can join again when it ends.' }); } quit(r); } }
+  if ((!v.length && !(a.on && who.ws)) || (v.length && yes > v.length / 2) || (late && yes > no)) { /* more than half of all ends it at once; when the time is over the votes given so far decide */ stop(); if (a.kind === 'host') { r.boss = by.key; told(r, `${by.name} is the host now`); } else if (a.kind === 'back') { by.wait = false; if (live(r)) welcome(r, by); else told(r, `${by.name} is back`); } else { who.cut = true; who.key = null; const ws = who.ws; if (ws) { drop(ws); send(ws, { t: 'no', why: 'The other players voted you out of this match. You can come back with the room code: if the host says yes, you play again.' }); } quit(r); } }
+  else if (a.kind === 'back' && (late || no >= v.length / 2)) { stop(); (r.no ||= {})[a.k] = Date.now() + 30000; const ws = by.ws; by.wait = false; drop(ws); by.key = null; (r.outs ||= new Set()).add(ws.key); send(ws, { t: 'no', why: no ? 'The host did not let you back in. You can ask again in half a minute.' : 'The host did not answer. You can ask again in half a minute.' }); }
   else if (late || no >= v.length / 2 || !v.length) { stop(); (r.no ||= {})[a.k] = Date.now() + 30000; told(r, a.kind === 'host' ? `${by.name} does not become the host` : `${who.name} stays in the match`, no ? 'The answer was no' : 'Nobody answered in time'); }
-  lobby(r);
+  lobby(r); knock(r);
 }
 function answer(r, me, m) { const a = r.ask; if (!a || m.id !== a.id || typeof m.yes !== 'boolean' || !voters(r).includes(me)) return; a.votes[r.seats[me].key] ??= m.yes; counted(r); }
 /** Takes removed players out of the match, at a moment when no marble rolls and nobody fights. */
 function quit(r) {
-  clearTimeout(r.quit); const G = r.G; if (!live(r)) return; if (r.brawl || r.duel || G.pend != null || Date.now() < r.free) { r.quit = setTimeout(() => quit(r), 250); return; } setCourt(r.kind, r.map, G.sky); const was = G.turn;
-  r.seats.forEach((s, i) => { if (!s.cut || G.players[i].cut || G.over) return; leave(G, i); told(r, `${s.name} was removed`, 'Their marble is out of the match'); all(r, { t: 'gone', i, seq: r.seq, ...(G.over ? { G } : party(r.kind) ? { now: G } : {}) }); });
+  clearTimeout(r.quit); const G = r.G; if (!live(r)) return; if (r.brawl || r.duel || G.pend != null || Date.now() < r.free) { r.quit = setTimeout(() => quit(r), 250); return; } setCourt(r.kind, r.map, G.sky, G.hole); const was = G.turn;
+  r.seats.forEach((s, i) => { if (!s.cut || G.players[i].cut || G.over) return; leave(G, i); told(r, `${s.name} was removed`, 'Their marble is out of the match'); all(r, { t: 'gone', i, seq: r.seq, ...(G.over ? { G } : party(r.kind) || G.hole ? { now: G } : {}) }); });
   if (G.over) { clearTimeout(r.timer); finished(r); } else if (G.turn !== was) clock(r, 0);
 }
 
@@ -117,7 +129,7 @@ function start(r) {
   deal(r); fill(r); setCourt(r.kind, r.map); r.G = newGame(r.kind, r.seats.map(s => ({ name: s.name, look: s.look, char: s.char, ai: !!s.bot, ...(s.giant ? { boss: true } : {}), ...(r.size ? { team: s.team } : {}) })), r.goal, r.map, r.hit); r.seq = 0; r.brawl = null; r.begun = new Set(); bell(r); stopDuel(r); lobby(r); all(r, i => state(r, i)); clock(r, 0);
 }
 /** The match is over: back to the room. Everybody picks a marble again to say they are ready; those who left lose their place. */
-function finished(r) { if (r.battle) return scored(r); if (r.seats.some(s => s.ws)) r.seats = r.seats.filter(s => s.ws); for (const s of r.seats) s.look = -1; deal(r); if (r.ask) counted(r); lobby(r); }
+function finished(r) { if (r.battle) return scored(r); if (r.seats.some(s => s.ws)) r.seats = r.seats.filter(s => s.ws); for (const s of r.seats) { s.look = -1; s.cut = false; } deal(r); if (r.ask) counted(r); lobby(r); }
 // ---------- how many can play at once ----------
 /** Places in all rooms, computer players too (their shots are also worked out here), and who waits for a battle. Then no new room opens; friends still come into a room that is open, and nobody loses a match. */
 const PLAYERS = +(process.env.MAX_PLAYERS || 3000), FULL = 'The server is full. Try again in a few minutes.';
@@ -155,7 +167,7 @@ function begin(r, i) {
   all(r, { t: 'clock', seq: r.seq, ms: TURN }, r.seats[i].ws);
 }
 function shot(r, a, p, e, auto) {
-  const G = r.G, b = mine(G); setCourt(r.kind, r.map, r.G?.sky); b.rest = false; aimedAt(G, a); launch(b, a, p, e, opening(G)); play(r, { a, p, e, auto });
+  const G = r.G, b = mine(G); setCourt(r.kind, r.map, G.sky, G.hole); b.rest = false; aimedAt(G, a); launch(b, a, p, e, opening(G)); play(r, { a, p, e, auto });
 }
 function play(r, how) {
   const G = r.G, who = G.turn; let n = 0, broke = null;
@@ -166,7 +178,7 @@ function play(r, how) {
 /** A broken marble: its player may ask for a fight with who broke it (or, if they are gone, the next in order), and the others vote. The winner of the fight gets life for the marble. */
 function ruling(r, go) { const f = r.brawl; if (!f) return; bell(r); r.brawl = null; all(r, { t: 'fight', seq: f.seq, votes: f.votes, done: true, go }); if (go) duel(r, f); else prize(r, null, f.a, 2500); }
 /** The fight is over, or there was none: the match goes on. */
-function prize(r, win, rival, ms) { const G = r.G; if (!G || G.over || G.pend == null) return; setCourt(r.kind, r.map, r.G?.sky); const from = r.seq, v = verdict(G, win, rival); r.seq++; r.begun.clear(); all(r, { t: 'verdict', from, seq: r.seq, ...v, G }); if (G.over) { clearTimeout(r.timer); finished(r); } else clock(r, ms); }
+function prize(r, win, rival, ms) { const G = r.G; if (!G || G.over || G.pend == null) return; setCourt(r.kind, r.map, G.sky, G.hole); const from = r.seq, v = verdict(G, win, rival); r.seq++; r.begun.clear(); all(r, { t: 'verdict', from, seq: r.seq, ...v, G }); if (G.over) { clearTimeout(r.timer); finished(r); } else clock(r, ms); }
 /** The fight itself. Both players send their moves; a player who is away is played by the computer. */
 function duel(r, f) {
   clearInterval(r.ring); const G = r.G, D = newDuel(3.7, [f.a, f.b].map(p => r.seats[p].char)), dt = 1 / 30, tell = ev => all(r, { t: 'duel', seq: f.seq, D, ev }); let n = 0; r.duel = { D, a: f.a, b: f.b, seq: f.seq, fresh: true };
@@ -181,7 +193,7 @@ function wish(r, i, m) {
   else if (f.step === 'vote' && i !== f.b && !r.G.players[i].out && f.votes[i] == null) { f.votes[i] = m.yes; tally(r); }
 }
 /** No shot from this player: the match goes on with the next one. */
-function pass(r) { const G = r.G, from = r.seq; setCourt(r.kind, r.map, G.sky); const ev = skip(G); r.seq++; r.begun.clear(); all(r, { t: 'skip', from, seq: r.seq, ev, G }); if (G.over) { clearTimeout(r.timer); finished(r); } /* the zone broke the last marble but one */ else clock(r, ev.boom ? 3300 : 600); }
+function pass(r) { const G = r.G, from = r.seq; setCourt(r.kind, r.map, G.sky, G.hole); const ev = skip(G); r.seq++; r.begun.clear(); all(r, { t: 'skip', from, seq: r.seq, ev, G }); if (G.over) { clearTimeout(r.timer); finished(r); } /* the zone broke the last marble but one */ else clock(r, ev.boom ? 3300 : 600); }
 /** A player who is away or takes too long is left out, so the others never wait for ever. Only computer players get their shots from the computer. */
 function clock(r, playing, left) {
   clearTimeout(r.timer); const G = r.G, seq = r.seq; if (G.pend != null) return; /* a fight is on: the match waits */ const here = r.seats.some((s, i) => s.ws && may(G, i)); r.free = Date.now() + playing;
@@ -205,9 +217,8 @@ wss.on('connection', ws => {
     if (!r && m.t === 'join') {
       if (wrong > 15) return ws.close(); const q = rooms.get(clean(m.code, 8).toUpperCase()); if (!q) { wrong++; return send(ws, { t: 'no', why: 'No room has that code. Check it with your friend.' }); }
       let back = q.seats.findIndex(s => s.key && s.key === m.key && !(m.soft && s.ws)); // m.soft: the key is from another window of this browser, which may still be playing
-      if (back < 0 && live(q) && !q.battle) { const name = (clean(m.name, 14) || 'Player').toLowerCase(); back = q.seats.findIndex(s => !s.bot && !s.cut && !s.ws && s.name.toLowerCase() === name); } // the same name on another phone or browser: the empty place of that player
-      if (back >= 0) return takeSeat(q, back, ws); if (q.battle) return send(ws, { t: 'no', why: 'That is an online battle. Only its own players can go in.' });
-      if (live(q) && q.seats.some(s => s.cut && s.name.toLowerCase() === (clean(m.name, 14) || 'Player').toLowerCase())) return send(ws, { t: 'no', why: 'The others removed you from this match. You can join again when it ends.' });
+      if (back < 0 && live(q) && !q.battle) { const name = (clean(m.name, 14) || 'Player').toLowerCase(); const mine = s => !s.bot && !s.ws && s.name.toLowerCase() === name; back = q.seats.findIndex(s => mine(s) && !s.cut); if (back < 0) back = q.seats.findIndex(s => mine(s) && s.cut); } // the same name on another phone or browser: the empty place of that player. Who was removed from the match may come back as well: the host is asked (knock)
+      if (back >= 0) { const s = q.seats[back]; if (s.cut && !q.battle) { if (refused(q, s.name)) return send(ws, { t: 'no', why: NOT_YET }); s.wait = true; } takeSeat(q, back, ws); return knock(q); } if (q.battle) return send(ws, { t: 'no', why: 'That is an online battle. Only its own players can go in.' });
       if (q.G && !q.G.over) return send(ws, { t: 'no', why: 'That match has already started. If you were playing in it, type the same name as before. New players can join when it ends.' }); return enter(q, m, ws);
     }
     if (me < 0) return; const G = r.G, on = live(r);
@@ -218,9 +229,9 @@ wss.on('connection', ws => {
     if (m.t === 'pick' && !on) { if (free(r, 'look', m.look, MARBLES, me)) r.seats[me].look = m.look; if (free(r, 'char', m.char, CHARACTERS, me)) r.seats[me].char = m.char; return lobby(r); }
     if (m.t === 'name' && !on) { if (!clean(m.name, 14) || /^you$/i.test(clean(m.name, 14))) return lobby(r); r.seats[me].name = freeName(r, m.name, r.seats[me]); return lobby(r); }
     if (m.t === 'out' && me === host(r) && !on) { // before the match the host alone decides; the name must fit too, because the places move up when somebody leaves
-      const s = persons(r)[m.who]; if (!s?.ws || s === r.seats[me] || s.name !== m.name) return; const w = s.ws; (r.outs ||= new Set()).add(s.key); drop(w); return send(w, { t: 'no', why: 'The host removed you from this room' });
+      const s = persons(r)[m.who]; if (!s?.ws || s === r.seats[me] || s.name !== m.name) return; const w = s.ws; (r.outs ||= new Set()).add(s.key); drop(w); return send(w, { t: 'no', why: 'The host removed you from this room. You can come back with the room code if the host says yes.' });
     }
-    if (m.t === 'start' && me === host(r) && !on) return start(r);
+    if (m.t === 'start' && me === host(r) && !on) { const w = r.seats.find(s => s.wait && s.ws); return w ? send(ws, { t: 'note', text: `First answer: may ${w.name} come back?` }) : start(r); }
     if (m.t === 'chat') return talk(r, me, m, ws);
     if (m.t === 'away') { r.seats[me].away = m.v === true; if (m.v === true && on && may(G, me) && G.pend == null && r.until - Date.now() > GONE) clock(r, Math.max(0, r.free - Date.now())); return; } // the phone shows something else: the others do not wait long
     if (m.t === 'ask') return petition(r, me, m); if (m.t === 'answer') return answer(r, me, m);
@@ -236,7 +247,7 @@ wss.on('connection', ws => {
   ws.on('close', () => { clearInterval(calm); queue.leave(ws); drop(ws); });
 });
 function create(ws, m) { if (nameless(m, ws)) return; const q = { code: newCode(), seats: [], kind: 'hole', goal: 30, hit: 0, map: 'village', size: 0, teams: 'pick', open: false, bots: 0, time: 'day', G: null, seq: 0 }; set(q, m); q.seats.push(person(q, m, ws)); deal(q); rooms.set(q.code, q); sit(q, 0, ws); }
-function enter(q, m, ws) { if (nameless(m, ws)) return; if (q.outs?.has(m.key)) return send(ws, { t: 'no', why: 'The host removed you from this room' }); q.seats = q.seats.filter(s => s.ws); if (q.seats.length >= limit(q)) return send(ws, { t: 'no', why: `That room is full (${limit(q)} players)` }); q.G = null; q.seats.push(person(q, m, ws)); deal(q); sit(q, q.seats.length - 1, ws); }
+function enter(q, m, ws) { if (nameless(m, ws)) return; const out = q.outs?.has(m.key); /* was removed here: the host is asked first, and the random search does not bring them here */ if (out && refused(q, clean(m.name, 14))) return send(ws, { t: 'no', why: NOT_YET }); q.seats = q.seats.filter(s => s.ws); if (q.seats.length >= limit(q)) return send(ws, { t: 'no', why: `That room is full (${limit(q)} players)` }); q.G = null; q.seats.push(person(q, m, ws)); deal(q); if (out) { q.seats.at(-1).wait = true; } sit(q, q.seats.length - 1, ws); knock(q); }
 /** The light is the same for everybody in the room; only the host chooses it. */
 function look(r, m) { if (m.time === 'day' || m.time === 'night') r.time = m.time; }
 function set(r, m) {
@@ -245,7 +256,7 @@ function set(r, m) {
   if (ROOM_SIZES.includes(m.size) && (!m.size || m.size * 2 >= persons(r).length)) r.size = r.chosen = m.size; // never too small for the people who are already here
   if (GAMES.includes(m.kind)) r.kind = m.kind; { const s = fits(r.kind, r.chosen ?? r.size); /* the teams the host chose come back with the next game that can have them */ r.size = s && ROOM_SIZES.find(k => k >= s && k * 2 >= persons(r).length) || 0; } deal(r); if (Number.isFinite(m.goal)) r.goal = goalOf(m.goal); if (Number.isFinite(m.hit)) r.hit = hitOf(m.hit); }
 function drop(ws) { // during a match the seat is kept, so a player who left or lost the connection can come back
-  const r = ws.room; if (!r) return; ws.room = null; const i = r.seats.findIndex(s => s.ws === ws); if (i < 0) return; const on = live(r); if (on) { r.seats[i].ws = null; if (r.battle) away(r, r.seats[i]); if (may(r.G, i) && !r.seats.some((s, k) => s.ws && may(r.G, k))) clock(r, Math.max(0, r.free - Date.now())); } else r.seats.splice(i, 1);
+  const r = ws.room; if (!r) return; ws.room = null; const i = r.seats.findIndex(s => s.ws === ws); if (i < 0) return; const on = live(r); if (on) { r.seats[i].ws = null; if (r.battle) away(r, r.seats[i]); if (may(r.G, i) && !r.seats.some((s, k) => s.ws && may(r.G, k))) clock(r, Math.max(0, r.free - Date.now())); } else { if (r.seats[i].wait) (r.outs ||= new Set()).add(r.seats[i].key); /* still has to ask */ r.seats.splice(i, 1); }
   if (!on) stopDuel(r);
   if (r.brawl) { if (!on || i === r.brawl.b) ruling(r, false); else if (r.brawl.step === 'vote') tally(r); }
   if (!persons(r).length) { clearTimeout(r.timer); bell(r); clearInterval(r.ring); clearTimeout(r.askEnd); rooms.delete(r.code); } else { if (r.ask) counted(r); lobby(r); gone(r); }
