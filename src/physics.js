@@ -38,6 +38,8 @@ export function height(x, z) {
   for (const p of pits) { const r = p.r || PIT_R, d = len(x - p.x, z - p.z); if (d < r * 1.7) h += d < r ? -PIT_D * (.5 + .5 * cosine(d / r * Math.PI)) + .045 * smooth(r * .6, r, d) : .045 * (1 - smooth(r, r * 1.7, d)); }
   return h;
 }
+/** How big a marble is: nearly always R. Only in Bomb marble one may be a giant or tiny for a while (`r`). */
+export const big = b => b.r || R;
 export const inPit = (b, p) => len(b.x - p.x, b.z - p.z) < (p.r || PIT_R) * .8;
 export const ball = (x, z, o = {}) => ({ x, z, vx: 0, vz: 0, ...o });
 const E = .02;
@@ -62,9 +64,9 @@ function pebbles(balls, dt, stones, onTouch) {
       s[0] += s[3] * dt; s[1] += s[4] * dt;
     }
     for (const b of balls) {
-      if (b.rest && !moves) continue; const dx = s[0] - b.x, dz = s[1] - b.z; if (dx > .5 || dx < -.5 || dz > .5 || dz < -.5) continue; const dy = r + (moves ? s[5] : 0) - R - (b.h || 0), reach = (R + r) * (R + r) - dy * dy, d2 = dx * dx + dz * dz; if (reach <= 0 || d2 >= reach) continue;
+      if (b.rest && !moves) continue; const dx = s[0] - b.x, dz = s[1] - b.z; const e = b.r || R, w = e > R ? .6 : .5; if (dx > w || dx < -w || dz > w || dz < -w) continue; const dy = r + (moves ? s[5] : 0) - e - (b.h || 0), reach = (e + r) * (e + r) - dy * dy, d2 = dx * dx + dz * dz; if (reach <= 0 || d2 >= reach) continue;
       const d = Math.sqrt(d2) || 1e-6, nx = dx / d, nz = dz / d, o = Math.sqrt(reach) - d; s[0] += nx * o; s[1] += nz * o; const rel = (b.vx - (s[3] || 0)) * nx + (b.vz - (s[4] || 0)) * nz; if (rel <= 0) continue;
-      const q = r / R, m = Math.min(.55, q * q * q * 2.4), hit = rel * 1.45 / (1 + m); b.vx -= nx * hit * m; b.vz -= nz * hit * m; b.rest = false; // 2.4: a stone sits in the sand and does not give way at once
+      const q = r / e, m = Math.min(.55, q * q * q * 2.4), hit = rel * 1.45 / (1 + m); b.vx -= nx * hit * m; b.vz -= nz * hit * m; b.rest = false; // 2.4: a stone sits in the sand and does not give way at once
       if (rel > .25) { s[3] = (s[3] || 0) + nx * hit * .8; s[4] = (s[4] || 0) + nz * hit * .8; s[5] = s[5] || 0; s[6] = (s[6] || 0) + Math.min(6, hit * (.16 + q * .3)); busy = true; }
       if (rel > 5 && !(b.h > 0)) b.vy = Math.min(2.4, rel * q * .24); // the marble hops over it
       onTouch?.('stone', b, rel, s);
@@ -72,6 +74,18 @@ function pebbles(balls, dt, stones, onTouch) {
     if (s.length > 3 && !s[5] && !(s[6] > 0) && len(s[3], s[4]) < .12) s.length = 3;
   }
   return busy;
+}
+
+/** Two marbles that are not the same size touch: the heavy one hardly moves, the light one flies. */
+function uneven(a, b, onHit) {
+  const ra = big(a), rb = big(b), s = ra + rb; let dx = b.x - a.x, dz = b.z - a.z; if (dx > s || dx < -s) return; const ha = a.h || 0, hb = b.h || 0; let dy = ha || hb ? hb + rb - ha - ra : 0; const d2 = dx * dx + dz * dz + dy * dy; if (d2 >= s * s) return;
+  const d = Math.sqrt(d2) || 1e-6, ma = ra * ra * ra, mb = rb * rb * rb, wa = mb / (ma + mb), wb = ma / (ma + mb), o = s - d + 2e-5; dx /= d; dz /= d; dy /= d; a.x -= dx * o * wa; a.z -= dz * o * wa; b.x += dx * o * wb; b.z += dz * o * wb;
+  if (dy) { a.h = Math.max(0, ha - dy * o * wa); b.h = Math.max(0, hb + dy * o * wb); }
+  const rel = (a.vx - b.vx) * dx + (a.vz - b.vz) * dz + ((a.vy || 0) - (b.vy || 0)) * dy; if (rel <= 0) return; const all = len(len(a.vx - b.vx, a.vz - b.vz), (a.vy || 0) - (b.vy || 0));
+  const imp = rel * 1.86, ia = imp * wa, ib = imp * wb; a.vx -= dx * ia; a.vz -= dz * ia; b.vx += dx * ib; b.vz += dz * ib; if (dy) { a.vy = (a.vy || 0) - dy * ia; b.vy = (b.vy || 0) + dy * ib; }
+  if (rel > 7) { const q = ma < mb ? a : b; if (ma !== mb) q.vy = Math.min(6, (q.vy || 0) + rel * .2); }
+  a.rest = b.rest = false; for (const q of [a, b]) if (!(q.h > 0) && q.vy < 0) q.vy = 0;
+  onHit?.(a, b, rel, rel / all);
 }
 
 /** Moves every ball by dt. onHit(a, b, speed, centre) fires for each collision; centre is 1 for a full hit in the middle and near 0 for a graze. `stones` lie in the way (left out when a player only thinks about a shot). onTouch('solid' | 'land' | 'stone', ball, speed, stone). Returns true while something moves. */
@@ -84,7 +98,7 @@ export function step(balls, dt, onHit, stones, onTouch) {
       busy = true; b.vy -= GRAV * dt; b.h += b.vy * dt; b.x += b.vx * dt; b.z += b.vz * dt;
       if (b.h <= 0) { b.h = 0; onTouch?.('land', b, -b.vy); b.vy = b.vy < -2.5 ? b.vy * -.35 * (1 - .45 * wet) : 0; const soft = (outside(b.x, b.z) > 0 ? .4 : .75) * (1 - .12 * wet); b.vx *= soft; b.vz *= soft; } continue;
     }
-    if (outside(b.x, b.z) > -6) for (const [x, z, r] of map.solid) { const dx = b.x - x, dz = b.z - z, d = len(dx, dz); if (d < r + R) { const nx = dx / d, nz = dz / d, v = b.vx * nx + b.vz * nz; b.x = x + nx * (r + R); b.z = z + nz * (r + R); if (v < 0) { onTouch?.('solid', b, -v); b.vx -= nx * v * 1.5; b.vz -= nz * v * 1.5; } } }
+    if (outside(b.x, b.z) > -6) for (const [x, z, r] of map.solid) { const dx = b.x - x, dz = b.z - z, d = len(dx, dz), e = b.r || R; if (d < r + e) { const nx = dx / d, nz = dz / d, v = b.vx * nx + b.vz * nz; b.x = x + nx * (r + e); b.z = z + nz * (r + e); if (v < 0) { onTouch?.('solid', b, -v); b.vx -= nx * v * 1.5; b.vz -= nz * v * 1.5; } } }
     const v = len(b.vx, b.vz), gx = (height(b.x + E, b.z) - height(b.x - E, b.z)) / (2 * E), gz = (height(b.x, b.z + E) - height(b.x, b.z - E)) / (2 * E);
     let mu = ROLL * (1 - .1 * wet), drag = DRAG; for (const p of pits) if (len(b.x - p.x, b.z - p.z) < (p.r || PIT_R)) { mu = 7; drag += water * 2.4; } // wet sand is firm, water slows
     const off = outside(b.x, b.z); if (off > 0 && outside(b.x + b.vx * .01, b.z + b.vz * .01) > off) mu = off > 4 ? 45 : 16; // loose sand round the court: it brakes a marble that leaves, not one that is shot back in
@@ -97,7 +111,7 @@ export function step(balls, dt, onHit, stones, onTouch) {
   }
   if (stones && pebbles(balls, dt, stones, onTouch)) busy = true;
   if (busy) for (let i = 0; i < balls.length; i++) for (let j = i + 1; j < balls.length; j++) {
-    const a = balls[i], b = balls[j]; let dx = b.x - a.x; if (dx > .41 || dx < -.41) continue; /* more than 2 R: most of them */ let dz = b.z - a.z, dy = (b.h || 0) - (a.h || 0); const d2 = dx * dx + dz * dz + dy * dy; if (d2 >= 4 * R * R) continue;
+    const a = balls[i], b = balls[j]; if (a.r || b.r) { uneven(a, b, onHit); continue; } let dx = b.x - a.x; if (dx > .41 || dx < -.41) continue; /* more than 2 R: most of them */ let dz = b.z - a.z, dy = (b.h || 0) - (a.h || 0); const d2 = dx * dx + dz * dz + dy * dy; if (d2 >= 4 * R * R) continue;
     const d = Math.sqrt(d2) || 1e-6; dx /= d; dz /= d; dy /= d; const o = (2 * R - d) / 2 + 1e-5; a.x -= dx * o; a.z -= dz * o; b.x += dx * o; b.z += dz * o;
     if (dy) { a.h = Math.max(0, (a.h || 0) - dy * o); b.h = Math.max(0, (b.h || 0) + dy * o); }
     const rel = (a.vx - b.vx) * dx + (a.vz - b.vz) * dz + ((a.vy || 0) - (b.vy || 0)) * dy; if (rel <= 0) continue; const all = len(len(a.vx - b.vx, a.vz - b.vz), (a.vy || 0) - (b.vy || 0));
@@ -124,7 +138,7 @@ export function trace(balls, me, a, power, up = 0, thrown = false) {
   const s = { ...balls[me] }, rest = balls.filter((_, i) => i !== me), out = []; launch(s, a, power, up, thrown); let run = 0;
   for (let t = 0; t < 5; t += 1 / 120) {
     const x = s.x, z = s.z; if (!step([s], 1 / 120)) break; run += len(s.x - x, s.z - z); if (run > .2) { run = 0; out.push([s.x, s.z, s.h]); }
-    if (s.h < 2 * R && rest.some(b => len(b.x - s.x, b.z - s.z) < 2 * R)) return { dots: out, hit: [s.x, s.z] };
+    if (rest.some(b => s.h < big(b) * 2 && len(b.x - s.x, b.z - s.z) < big(b) + big(s))) return { dots: out, hit: [s.x, s.z] };
   }
   return { dots: out, hit: null };
 }
