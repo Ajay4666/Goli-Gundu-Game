@@ -113,7 +113,7 @@ function bell(r, f, ms) { clearTimeout(r.bell); r.bell = f && setTimeout(f, ms);
 
 // ---------- the match ----------
 function start(r) {
-  r.seats = r.seats.filter(s => s.ws); if (r.seats.length + bots(r) < (r.kind === 'boss' ? 1 : 2) || r.seats.some(s => s.look < 0)) return lobby(r); // everybody must have picked a marble
+  r.seats = r.seats.filter(s => s.ws); if (r.seats.length + bots(r) < (r.kind === 'boss' || r.kind === 'king' ? 1 : 2) || /* there the computer fills the other places */ r.seats.some(s => s.look < 0)) return lobby(r); // everybody must have picked a marble
   deal(r); fill(r); setCourt(r.kind, r.map); r.G = newGame(r.kind, r.seats.map(s => ({ name: s.name, look: s.look, char: s.char, ai: !!s.bot, ...(s.giant ? { boss: true } : {}), ...(r.size ? { team: s.team } : {}) })), r.goal, r.map, r.hit); r.seq = 0; r.brawl = null; r.begun = new Set(); bell(r); stopDuel(r); lobby(r); all(r, i => state(r, i)); clock(r, 0);
 }
 /** The match is over: back to the room. Everybody picks a marble again to say they are ready; those who left lose their place. */
